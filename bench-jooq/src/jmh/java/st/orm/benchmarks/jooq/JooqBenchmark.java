@@ -32,6 +32,7 @@ import st.orm.benchmarks.common.model.Models.Visit;
 import javax.sql.DataSource;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.jooq.impl.DSL.multiset;
 import static org.jooq.impl.DSL.row;
@@ -152,13 +153,14 @@ public class JooqBenchmark {
         // The multi-row insert is atomic as a single statement; the transaction keeps the implementation
         // mechanism-robust, since larger batches would have to chunk into multiple statements.
         return ctx.transactionResult(transaction -> {
-            var insert = transaction.dsl()
-                    .insertInto(VISIT, VISIT.PET_ID, VISIT.VISIT_DATE, VISIT.DESCRIPTION);
-            for (int i = 0; i < Dataset.BATCH_SIZE; i++) {
-                insert = insert.values(Params.petIdForBatch(base, i), Dataset.visitDate(base + i),
-                        Dataset.visitDescription(base + i));
-            }
-            return insert.returning(VISIT.ID).fetch(VISIT.ID);
+            var rows = IntStream.range(0, Dataset.BATCH_SIZE)
+                    .mapToObj(i -> row(Params.petIdForBatch(base, i), Dataset.visitDate(base + i),
+                            Dataset.visitDescription(base + i)))
+                    .toList();
+            return transaction.dsl().insertInto(VISIT, VISIT.PET_ID, VISIT.VISIT_DATE, VISIT.DESCRIPTION)
+                    .valuesOfRows(rows)
+                    .returning(VISIT.ID)
+                    .fetch(VISIT.ID);
         });
     }
 
@@ -261,27 +263,28 @@ public class JooqBenchmark {
     List<Long> graphInsert(List<Params.GraphInsert> graphs) {
         return ctx.transactionResult(transaction -> {
             DSLContext c = transaction.dsl();
-            var ownerInsert = c.insertInto(OWNER,
-                    OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE, OWNER.CITY_ID);
-            for (Params.GraphInsert graph : graphs) {
-                ownerInsert = ownerInsert.values(Dataset.firstName(graph.seed()), Dataset.lastName(graph.seed()),
-                        Dataset.address(graph.seed()), Dataset.telephone(graph.seed()), graph.cityId());
-            }
-            List<Long> ownerIds = ownerInsert.returning(OWNER.ID).fetch(OWNER.ID);
-            var petInsert = c.insertInto(PET, PET.NAME, PET.BIRTH_DATE, PET.TYPE_ID, PET.OWNER_ID);
-            for (int i = 0; i < graphs.size(); i++) {
-                Params.GraphInsert graph = graphs.get(i);
-                petInsert = petInsert.values(Dataset.petName(graph.seed()), Dataset.petBirthDate(graph.seed()),
-                        graph.typeId(), ownerIds.get(i));
-            }
-            List<Long> petIds = petInsert.returning(PET.ID).fetch(PET.ID);
-            var visitInsert = c.insertInto(VISIT, VISIT.PET_ID, VISIT.VISIT_DATE, VISIT.DESCRIPTION);
-            for (int i = 0; i < graphs.size(); i++) {
-                Params.GraphInsert graph = graphs.get(i);
-                visitInsert = visitInsert.values(petIds.get(i), Dataset.visitDate(graph.seed()),
-                        Dataset.visitDescription(graph.seed()));
-            }
-            return visitInsert.returning(VISIT.ID).fetch(VISIT.ID);
+            List<Long> ownerIds = c.insertInto(OWNER,
+                            OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE, OWNER.CITY_ID)
+                    .valuesOfRows(graphs.stream()
+                            .map(graph -> row(Dataset.firstName(graph.seed()), Dataset.lastName(graph.seed()),
+                                    Dataset.address(graph.seed()), Dataset.telephone(graph.seed()), graph.cityId()))
+                            .toList())
+                    .returning(OWNER.ID)
+                    .fetch(OWNER.ID);
+            List<Long> petIds = c.insertInto(PET, PET.NAME, PET.BIRTH_DATE, PET.TYPE_ID, PET.OWNER_ID)
+                    .valuesOfRows(IntStream.range(0, graphs.size())
+                            .mapToObj(i -> row(Dataset.petName(graphs.get(i).seed()),
+                                    Dataset.petBirthDate(graphs.get(i).seed()), graphs.get(i).typeId(), ownerIds.get(i)))
+                            .toList())
+                    .returning(PET.ID)
+                    .fetch(PET.ID);
+            return c.insertInto(VISIT, VISIT.PET_ID, VISIT.VISIT_DATE, VISIT.DESCRIPTION)
+                    .valuesOfRows(IntStream.range(0, graphs.size())
+                            .mapToObj(i -> row(petIds.get(i), Dataset.visitDate(graphs.get(i).seed()),
+                                    Dataset.visitDescription(graphs.get(i).seed())))
+                            .toList())
+                    .returning(VISIT.ID)
+                    .fetch(VISIT.ID);
         });
     }
 }

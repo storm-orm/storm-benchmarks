@@ -34,10 +34,8 @@ cache and lazy references. The DAO module drops to the DSL for the projection wo
 as DAO applications do.
 
 Storm, Exposed, and Ktorm are benchmarked through their Kotlin APIs, which are their primary
-interfaces. Storm's Java API currently requires the String Templates preview feature and is
-not part of the suite; it can be added once the feature stabilizes. The measured work is
-dominated by JDBC interaction and mapping, which both languages drive through the same
-runtime.
+interfaces. Storm's Java API is not part of the suite: the measured work is dominated by JDBC
+interaction and mapping, which both languages drive through the same runtime.
 
 Ktorm is benchmarked through its entity sequence API, its recommended interface for entity
 work: reference bindings drive the join and nested materialization for the read workloads,
@@ -74,7 +72,8 @@ Exact dependency versions are pinned in `gradle/libs.versions.toml`.
    workload. Because such a shape exists to speed a query, its lines count as query code
    rather than model code wherever lines of code are compared.
 4. Libraries are free to use their natural mechanism for a workload. Hibernate uses
-   `join fetch`, jOOQ uses `MULTISET`, Jimmer uses object fetchers with batched secondary
+   `join fetch`, jOOQ uses `MULTISET`, Jimmer uses object fetchers that join the references
+   and load a collection with one batched query, Exposed DAO loads references with batched
    queries, Storm and the JDBC baseline use joins. Query counts therefore differ per
    library; they are listed per workload below.
 5. Applications of rules 2 and 3 are tracked in the table below and noted with the workloads they
@@ -96,7 +95,9 @@ the literal scroll limit, the write-set dependency ordering) are defaults, not s
 | Hibernate | `@DynamicUpdate` on the owner entity | Writes only the changed column. |
 | Hibernate | HQL `limit 20`, a literal | PostgreSQL caches the generic plan for the keyset join instead of replanning it per call. |
 | jOOQ | `limit(DSL.inline(20))` | The same plan-cache effect on the keyset query. |
+| Exposed, Exposed DAO (graph insert) | `batchInsert(..., useMultiRowValues = true)` | One multi-row `INSERT ... RETURNING` per batch; the default sends one statement per row in a JDBC batch. |
 | Ktorm | `bulkInsertReturning` from `ktorm-support-postgresql` | One multi-row `INSERT ... RETURNING` per batch; core Ktorm would retrieve keys row by row. |
+| Jimmer | `ReferenceFetchType.JOIN_ALWAYS` on the owner and city of a fetcher | The references come with the main query; the default loads each with a separate batched query. |
 | Jimmer | `setConstraintViolationTranslatable(false)` | Removes the SAVEPOINT / RELEASE pair around each save command; constraint violations surface as raw exceptions, which these workloads never read. |
 
 ## Environment
@@ -172,8 +173,8 @@ the page fetch stays flat regardless of how deep into the list it is. Each libra
 keyset idiom: Storm its `scroll(Scrollable.of(...))` cursor API (its recommended scroll form,
 as opposed to page/offset paging), jOOQ its native `ORDER BY ... SEEK(cursor) LIMIT`, and JDBC,
 Hibernate, Exposed, Exposed DAO, Ktorm, and Jimmer an explicit `WHERE id > cursor ORDER BY id
-LIMIT 20`. 1 query per operation for every library except Exposed DAO and Jimmer, which add
-their batched association queries. The cursor cycles so successive pages walk the id space.
+LIMIT 20`. 1 query per operation for every library except Exposed DAO, which adds its batched
+association queries. The cursor cycles so successive pages walk the id space.
 
 The page size is inlined as a literal wherever the library can express it: Storm, JDBC, and Exposed by
 construction, Hibernate through the HQL `limit` clause, and jOOQ through `DSL.inline` (rule 2; the page size
@@ -183,7 +184,7 @@ count inflates the generic plan's cost estimate), so it replans the three-table 
 cost comparable to executing it. Verified with `PREPARE`/`EXECUTE`: after any number of executions the
 parameter form still shows a custom plan with folded constants, while the literal form switches to the cached
 generic plan. Ktorm's `take(n)` has no literal form and keeps the bind parameter; Jimmer's `limit(int)` also
-binds, on a single-table statement where planning is cheap.
+binds.
 
 ### dynamic
 
@@ -204,9 +205,9 @@ always sees the first combination (city only), so its row count is a stable
 Fetch a window of 10, 100, or 1000 consecutive pets (by id range) with owner and city fully materialized
 (3-table join). The three sizes separate per-query fixed cost from per-row mapping cost: the 10-row score is
 dominated by query overhead, the 1000-row score by materialization, and the slope between them is each
-library's mapping cost per row. Storm, Hibernate, jOOQ, Exposed (DSL), Ktorm, and JDBC execute 1 join query
-(Ktorm's reference bindings emit left joins, equivalent here since every foreign key is non-null). Jimmer
-and Exposed DAO follow their fetcher/eager-loading models: 1 main query plus batched association queries.
+library's mapping cost per row. Every library except Exposed DAO executes 1 join query (Ktorm's reference
+bindings emit left joins, equivalent here since every foreign key is non-null; Jimmer's fetcher joins the
+owner and the city). Exposed DAO follows its eager-loading model: 1 main query plus batched association queries.
 
 The per-query fixed cost can include a planning pass on every execution: with both range bounds arriving as
 bind parameters, PostgreSQL chooses between replanning each call (custom plans, a nested loop) and a cached
@@ -222,7 +223,7 @@ converge, is the cleaner read of per-row mapping cost.
 
 Load the 50 owners of one city, each with their list of pets (an N+1-prone shape). Every
 library uses its recommended efficient strategy: Hibernate `join fetch` on the collection,
-jOOQ `MULTISET`, Jimmer a fetcher with a batched list association, Exposed DAO `with(...)`
+jOOQ `MULTISET`, Jimmer a fetcher that joins the city and loads the pets with a batched query, Exposed DAO `with(...)`
 eager loading (2 queries), and JDBC, Exposed (DSL), Ktorm, and Storm one join grouped in memory
 (Storm selects the owner-pet row pair through its eagerly mapped graph in a single query;
 Ktorm queries the pet side joined to owner and city and groups by owner, as its docs show for
@@ -239,10 +240,10 @@ and reads the keys from the result set: the same technique the fastest ORMs use,
 baseline reads as the raw floor for the workload rather than a naive per-row batch. (This is
 also why the baseline is not `executeBatch` with `RETURN_GENERATED_KEYS`: pgjdbc disables
 `reWriteBatchedInserts` when generated keys are requested, so that path cannot collapse into
-one statement.) The libraries use their idiomatic mechanisms: Exposed uses `executeBatch` with
-generated keys, Exposed DAO creates entities whose pending inserts flush as a batch, Hibernate
+one statement.) The libraries use their idiomatic mechanisms: Exposed uses `batchInsert` with
+`useMultiRowValues`, a single multi-row `INSERT ... RETURNING`, Exposed DAO creates entities whose pending inserts flush as a batch, Hibernate
 persists with a sequence-backed id and JDBC batching, Storm runs its repository batch insert
-inside the ambient `transaction { }`, jOOQ issues a single multi-row `INSERT .. RETURNING`, and
+inside the ambient `transaction { }`, jOOQ issues a single multi-row `INSERT .. RETURNING` through `valuesOfRows`, and
 Jimmer runs its save command. Ktorm uses `bulkInsertReturning` from its PostgreSQL support
 module, a single multi-row `INSERT ... RETURNING` like the jOOQ and JDBC implementations. The
 multi-row statement covers the 100-row batch in one statement; larger batches would chunk into
@@ -308,7 +309,7 @@ cascade persist plus `ORDER_INSERTS` order and batch the inserts; Jimmer saves t
 command, which inserts the pets and owners they point to first. The others order it in the
 benchmark: JDBC, jOOQ, and Ktorm use three multi-row `INSERT ... RETURNING` statements (Ktorm
 through `bulkInsertReturning` from its PostgreSQL support module), and Exposed and Exposed DAO three
-`batchInsert`s, each threading the returned parent ids into the next level. Every implementation returns the generated visit ids and runs
+`batchInsert`s with `useMultiRowValues`, each threading the returned parent ids into the next level. Every implementation returns the generated visit ids and runs
 in an explicit transaction; the inserted owners, pets, and visits are removed in the untimed
 teardown between iterations.
 
