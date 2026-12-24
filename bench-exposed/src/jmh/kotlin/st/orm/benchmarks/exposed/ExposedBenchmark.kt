@@ -118,7 +118,7 @@ open class ExposedBenchmark {
     fun batchInsert(): List<Long> = batchInsert(params.nextBatchBase())
 
     fun batchInsert(base: Int) = transaction(database) {
-        Visits.batchInsert(0 until Dataset.BATCH_SIZE) { i ->
+        Visits.batchInsert(0 until Dataset.BATCH_SIZE, useMultiRowValues = true) { i ->
             this[Visits.petId] = Params.petIdForBatch(base, i)
             this[Visits.visitDate] = Dataset.visitDate(base + i)
             this[Visits.description] = Dataset.visitDescription(base + i)
@@ -184,21 +184,21 @@ open class ExposedBenchmark {
     fun graphInsert(): List<Long> = graphInsert(params.nextGraphInserts())
 
     fun graphInsert(graphs: List<Params.GraphInsert>) = transaction(database) {
-        val ownerIds = Owners.batchInsert(graphs) { graph ->
+        val ownerIds = Owners.batchInsert(graphs, useMultiRowValues = true) { graph ->
             this[Owners.firstName] = Dataset.firstName(graph.seed)
             this[Owners.lastName] = Dataset.lastName(graph.seed)
             this[Owners.address] = Dataset.address(graph.seed)
             this[Owners.telephone] = Dataset.telephone(graph.seed)
             this[Owners.cityId] = graph.cityId
         }.map { it[Owners.id] }
-        val petIds = Pets.batchInsert(graphs.indices) { i ->
+        val petIds = Pets.batchInsert(graphs.indices, useMultiRowValues = true) { i ->
             val graph = graphs[i]
             this[Pets.name] = Dataset.petName(graph.seed)
             this[Pets.birthDate] = Dataset.petBirthDate(graph.seed)
             this[Pets.typeId] = graph.typeId
             this[Pets.ownerId] = ownerIds[i]
         }.map { it[Pets.id] }
-        Visits.batchInsert(graphs.indices) { i ->
+        Visits.batchInsert(graphs.indices, useMultiRowValues = true) { i ->
             val graph = graphs[i]
             this[Visits.petId] = petIds[i]
             this[Visits.visitDate] = Dataset.visitDate(graph.seed)

@@ -7,6 +7,7 @@ import org.babyfish.jimmer.sql.ast.mutation.SaveMode;
 import org.babyfish.jimmer.sql.ast.tuple.Tuple3;
 import org.babyfish.jimmer.sql.dialect.PostgresDialect;
 import org.babyfish.jimmer.sql.fetcher.Fetcher;
+import org.babyfish.jimmer.sql.fetcher.ReferenceFetchType;
 import org.babyfish.jimmer.sql.runtime.ConnectionManager;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -32,8 +33,9 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Jimmer with its object-fetcher model: associations load through secondary
- * batched queries (its idiomatic strategy), predicates join through the DSL.
+ * Jimmer with its object-fetcher model: a reference association loads through
+ * a join fetch, a collection through one batched query, and predicates join
+ * through the DSL.
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
@@ -46,9 +48,9 @@ public class JimmerBenchmark {
 
     private static final Fetcher<Pet> PET_WITH_OWNER = Fetchers.PET_FETCHER
             .allScalarFields()
-            .owner(Fetchers.OWNER_FETCHER
+            .owner(ReferenceFetchType.JOIN_ALWAYS, Fetchers.OWNER_FETCHER
                     .allScalarFields()
-                    .city(Fetchers.CITY_FETCHER.allScalarFields()));
+                    .city(ReferenceFetchType.JOIN_ALWAYS, Fetchers.CITY_FETCHER.allScalarFields()));
 
     DataSource dataSource;
     JSqlClient sqlClient;
@@ -172,7 +174,7 @@ public class JimmerBenchmark {
                 .select(table.fetch(
                         Fetchers.OWNER_FETCHER
                                 .allScalarFields()
-                                .city(Fetchers.CITY_FETCHER.allScalarFields())
+                                .city(ReferenceFetchType.JOIN_ALWAYS, Fetchers.CITY_FETCHER.allScalarFields())
                                 .pets(Fetchers.PET_FETCHER.allScalarFields())))
                 .execute();
     }

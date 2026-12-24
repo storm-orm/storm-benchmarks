@@ -103,13 +103,13 @@ class JooqQueries(private val ctx: DSLContext) {
     }
 
     fun batchInsert(base: Int) = ctx.transactionResult { transaction ->
-        var insert = transaction.dsl().insertInto(VISIT, VISIT.PET_ID, VISIT.VISIT_DATE, VISIT.DESCRIPTION)
-        for (i in 0 until Dataset.BATCH_SIZE) {
-            insert = insert.values(
-                Params.petIdForBatch(base, i), Dataset.visitDate(base + i), Dataset.visitDescription(base + i),
-            )
+        val rows = (0 until Dataset.BATCH_SIZE).map { i ->
+            row(Params.petIdForBatch(base, i), Dataset.visitDate(base + i), Dataset.visitDescription(base + i))
         }
-        insert.returning(VISIT.ID).fetch(VISIT.ID)
+        transaction.dsl().insertInto(VISIT, VISIT.PET_ID, VISIT.VISIT_DATE, VISIT.DESCRIPTION)
+            .valuesOfRows(rows)
+            .returning(VISIT.ID)
+            .fetch(VISIT.ID)
     }
 
     fun multiStatement(petId: Long) = ctx.transactionResult { transaction ->
@@ -129,29 +129,21 @@ class JooqQueries(private val ctx: DSLContext) {
 
     fun graphInsert(graphs: List<Params.GraphInsert>) = ctx.transactionResult { transaction ->
         val dsl = transaction.dsl()
-        var ownerInsert = dsl.insertInto(
+        val ownerIds = dsl.insertInto(
             OWNER, OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE, OWNER.CITY_ID,
-        )
-        for (graph in graphs) {
-            ownerInsert = ownerInsert.values(
+        ).valuesOfRows(graphs.map { graph ->
+            row(
                 Dataset.firstName(graph.seed), Dataset.lastName(graph.seed),
                 Dataset.address(graph.seed), Dataset.telephone(graph.seed), graph.cityId,
             )
-        }
-        val ownerIds = ownerInsert.returning(OWNER.ID).fetch(OWNER.ID)
-        var petInsert = dsl.insertInto(PET, PET.NAME, PET.BIRTH_DATE, PET.TYPE_ID, PET.OWNER_ID)
-        graphs.forEachIndexed { i, graph ->
-            petInsert = petInsert.values(
-                Dataset.petName(graph.seed), Dataset.petBirthDate(graph.seed), graph.typeId, ownerIds[i],
-            )
-        }
-        val petIds = petInsert.returning(PET.ID).fetch(PET.ID)
-        var visitInsert = dsl.insertInto(VISIT, VISIT.PET_ID, VISIT.VISIT_DATE, VISIT.DESCRIPTION)
-        graphs.forEachIndexed { i, graph ->
-            visitInsert = visitInsert.values(
-                petIds[i], Dataset.visitDate(graph.seed), Dataset.visitDescription(graph.seed),
-            )
-        }
-        visitInsert.returning(VISIT.ID).fetch(VISIT.ID)
+        }).returning(OWNER.ID).fetch(OWNER.ID)
+        val petIds = dsl.insertInto(PET, PET.NAME, PET.BIRTH_DATE, PET.TYPE_ID, PET.OWNER_ID)
+            .valuesOfRows(graphs.mapIndexed { i, graph ->
+                row(Dataset.petName(graph.seed), Dataset.petBirthDate(graph.seed), graph.typeId, ownerIds[i])
+            }).returning(PET.ID).fetch(PET.ID)
+        dsl.insertInto(VISIT, VISIT.PET_ID, VISIT.VISIT_DATE, VISIT.DESCRIPTION)
+            .valuesOfRows(graphs.mapIndexed { i, graph ->
+                row(petIds[i], Dataset.visitDate(graph.seed), Dataset.visitDescription(graph.seed))
+            }).returning(VISIT.ID).fetch(VISIT.ID)
     }
 }
