@@ -2,7 +2,8 @@
 """Counts the published lines-of-code figures for the benchmarks page.
 
 Rule: non-blank, non-comment, non-import, non-package source lines. Queries = the benchmark
-workload class; Models = the entity or table definition files. Purpose-built shapes defined to
+workload class, without the @Benchmark methods, which only hand the parameters of a run to the
+queries; Models = the entity or table definition files. Purpose-built shapes defined to
 speed a workload (fairness rule 3) move from the model count to the query count of the library
 that declares them; the manifest below names them explicitly. Result types shared by every
 implementation live in bench-common and appear in neither count. Generated code (Storm's
@@ -35,7 +36,14 @@ MODEL_FILES = {
     "exposed": ["bench-exposed/src/main/kotlin/st/orm/benchmarks/exposed/Tables.kt"],
     "ktorm": ["bench-ktorm/src/main/kotlin/st/orm/benchmarks/ktorm/Tables.kt"],
     "exposedDao": ["bench-exposed-dao/src/main/kotlin/st/orm/benchmarks/exposeddao/Entities.kt"],
-    "hibernate": ["bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Entities.java"],
+    "hibernate": [
+        "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/City.java",
+        "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Owner.java",
+        "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/PetType.java",
+        "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Pet.java",
+        "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Visit.java",
+        "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/PetRow.java",
+    ],
 }
 
 # Purpose-built workload shapes (fairness rule 3): (library, defining file, first line, last line
@@ -66,6 +74,21 @@ def countable(path):
     return lines
 
 
+def without_benchmark_methods(lines):
+    """Drops each method annotated with @Benchmark: its lines up to the one that closes it."""
+    kept, depth, inside = [], 0, False
+    for line in lines:
+        if line.strip() == "@Benchmark":
+            inside, depth = True, 0
+            continue
+        if inside:
+            depth += line.count("{") - line.count("}")
+            inside = depth > 0
+            continue
+        kept.append(line)
+    return kept
+
+
 def shape_lines(library, path):
     total = 0
     for lib, shape_path, first, last in QUERY_SHAPES:
@@ -81,7 +104,7 @@ def shape_lines(library, path):
 def main():
     print(f"{'library':11} {'queries':>7} {'model':>6}")
     for library, query_file in QUERY_FILES.items():
-        queries = len(countable(query_file))
+        queries = len(without_benchmark_methods(countable(query_file)))
         model = 0
         for path in MODEL_FILES.get(library, []):
             moved = shape_lines(library, path)

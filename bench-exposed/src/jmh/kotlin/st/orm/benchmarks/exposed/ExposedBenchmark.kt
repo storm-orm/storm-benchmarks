@@ -1,6 +1,5 @@
 package st.orm.benchmarks.exposed
 
-import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -9,6 +8,7 @@ import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.innerJoin
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.select
@@ -72,149 +72,138 @@ open class ExposedBenchmark {
     }
 
     @Benchmark
-    fun singleRowById(): Visit {
-        val id = params.nextVisitId()
-        return transaction(database) {
-            Visits.selectAll().where { Visits.id eq id }.single().toVisit()
-        }
+    fun singleRowById(): Visit = singleRowById(params.nextVisitId())
+
+    fun singleRowById(id: Long) = transaction(database) {
+        Visits.selectAll().where { Visits.id eq id }.single().toVisit()
     }
 
     @Benchmark
-    fun joinWithMapping10(): List<Pet> = joinWithMapping(10)
+    fun joinWithMapping10(): List<Pet> = joinWithMapping(params.nextWindowBase(10), 10)
 
     @Benchmark
-    fun joinWithMapping100(): List<Pet> = joinWithMapping(100)
+    fun joinWithMapping100(): List<Pet> = joinWithMapping(params.nextWindowBase(100), 100)
 
     @Benchmark
-    fun joinWithMapping1000(): List<Pet> = joinWithMapping(1000)
+    fun joinWithMapping1000(): List<Pet> = joinWithMapping(params.nextWindowBase(1000), 1000)
 
-    private fun joinWithMapping(rows: Int): List<Pet> {
-        val base = params.nextWindowBase(rows)
-        return transaction(database) {
-            (Pets innerJoin Owners innerJoin Cities)
-                .selectAll()
-                .where { (Pets.id greater base) and (Pets.id lessEq base + rows) }
-                .map { it.toPet() }
-        }
+    fun joinWithMapping(base: Long, rows: Int) = transaction(database) {
+        (Pets innerJoin Owners innerJoin Cities)
+            .selectAll()
+            .where { (Pets.id greater base) and (Pets.id lessEq base + rows) }
+            .map { it.toPet() }
     }
 
     @Benchmark
-    fun updateById(): String {
-        val id = params.nextOwnerId()
-        return transaction(database) {
-            val row = Owners.selectAll().where { Owners.id eq id }.single()
-            val telephone = Params.toggleTelephone(row[Owners.telephone])
-            Owners.update({ Owners.id eq id }) { it[Owners.telephone] = telephone }
-            telephone
-        }
+    fun updateById(): String = updateById(params.nextOwnerId())
+
+    fun updateById(id: Long) = transaction(database) {
+        val row = Owners.selectAll().where { Owners.id eq id }.single()
+        val telephone = Params.toggleTelephone(row[Owners.telephone])
+        Owners.update({ Owners.id eq id }) { it[Owners.telephone] = telephone }
+        telephone
     }
 
     @Benchmark
-    fun projection(): List<PetRow> {
-        val cityId = params.nextCityId()
-        return transaction(database) {
-            (Pets innerJoin Owners innerJoin Cities)
-                .select(Pets.name, Owners.lastName, Cities.name)
-                .where { Owners.cityId eq cityId }
-                .map { PetRow(it[Pets.name], it[Owners.lastName], it[Cities.name]) }
-        }
+    fun projection(): List<PetRow> = projection(params.nextCityId())
+
+    fun projection(cityId: Long) = transaction(database) {
+        (Pets innerJoin Owners innerJoin Cities)
+            .select(Pets.name, Owners.lastName, Cities.name)
+            .where { Owners.cityId eq cityId }
+            .map { PetRow(it[Pets.name], it[Owners.lastName], it[Cities.name]) }
     }
 
     @Benchmark
-    fun batchInsert(): List<Long> {
-        val base = params.nextBatchBase()
-        return transaction(database) {
-            Visits.batchInsert(0 until Dataset.BATCH_SIZE, shouldReturnGeneratedValues = true) { i ->
-                this[Visits.petId] = Params.petIdForBatch(base, i)
-                this[Visits.visitDate] = Dataset.visitDate(base + i)
-                this[Visits.description] = Dataset.visitDescription(base + i)
-            }.map { it[Visits.id] }
-        }
+    fun batchInsert(): List<Long> = batchInsert(params.nextBatchBase())
+
+    fun batchInsert(base: Int) = transaction(database) {
+        Visits.batchInsert(0 until Dataset.BATCH_SIZE) { i ->
+            this[Visits.petId] = Params.petIdForBatch(base, i)
+            this[Visits.visitDate] = Dataset.visitDate(base + i)
+            this[Visits.description] = Dataset.visitDescription(base + i)
+        }.map { it[Visits.id] }
     }
 
     @Benchmark
-    fun objectGraph(): List<OwnerWithPets> {
-        val cityId = params.nextCityId()
-        return transaction(database) {
-            (Owners innerJoin Cities innerJoin Pets)
-                .selectAll()
-                .where { Owners.cityId eq cityId }
-                .orderBy(Owners.id)
-                .groupIntoOwners()
-        }
-    }
+    fun objectGraph(): List<OwnerWithPets> = objectGraph(params.nextCityId())
 
-    @Benchmark
-    fun keyset(): List<Pet> {
-        val cursor = params.nextKeysetCursor()
-        return transaction(database) {
-            (Pets innerJoin Owners innerJoin Cities)
-                .selectAll()
-                .where { Pets.id greater cursor }
-                .orderBy(Pets.id)
-                .limit(Dataset.PAGE_SIZE)
-                .map { it.toPet() }
-        }
-    }
-
-    @Benchmark
-    fun dynamic(): List<PetRow> {
-        val filter = params.nextDynamicFilter()
-        return transaction(database) {
-            (Pets innerJoin Owners innerJoin Cities)
-                .select(Pets.name, Owners.lastName, Cities.name)
-                .where {
-                    var condition: Op<Boolean> = Owners.cityId eq filter.cityId
-                    if (filter.byDate) condition = condition and (Pets.birthDate greaterEq filter.minBirthDate)
-                    if (filter.byType) condition = condition and (Pets.typeId eq filter.typeId)
-                    condition
-                }
-                .map { PetRow(it[Pets.name], it[Owners.lastName], it[Cities.name]) }
-        }
-    }
-
-    @Benchmark
-    fun multiStatement(): Long {
-        val petId = params.nextMultiPetId()
-        return transaction(database) {
-            // The insert result carries the generated id and the inserted row, so no separate read-back.
-            val inserted = Visits.insert {
-                it[Visits.petId] = petId
-                it[Visits.visitDate] = Dataset.visitDate(petId.toInt())
-                it[Visits.description] = Dataset.visitDescription(petId.toInt())
+    fun objectGraph(cityId: Long) = transaction(database) {
+        (Owners innerJoin Cities innerJoin Pets)
+            .selectAll()
+            .where { Owners.cityId eq cityId }
+            .orderBy(Owners.id)
+            .groupBy { it[Owners.id] }
+            .map { (_, rows) ->
+                val owner = rows.first().toOwner()
+                OwnerWithPets(owner, rows.map { it.toPet(owner) })
             }
-            val id = inserted[Visits.id]
-            val description = inserted[Visits.description]
-            Visits.update({ Visits.id eq id }) { it[Visits.description] = "$description (rechecked)" }
-            id
-        }
     }
 
     @Benchmark
-    fun graphInsert(): List<Long> {
-        val graphs = (0 until Dataset.GRAPH_SIZE).map { params.nextGraphInsert() }
-        return transaction(database) {
-            val ownerIds = Owners.batchInsert(graphs, shouldReturnGeneratedValues = true) { graph ->
-                this[Owners.firstName] = Dataset.firstName(graph.seed)
-                this[Owners.lastName] = Dataset.lastName(graph.seed)
-                this[Owners.address] = Dataset.address(graph.seed)
-                this[Owners.telephone] = Dataset.telephone(graph.seed)
-                this[Owners.cityId] = graph.cityId
-            }.map { it[Owners.id] }
-            val petIds = Pets.batchInsert(graphs.indices, shouldReturnGeneratedValues = true) { i ->
-                val graph = graphs[i]
-                this[Pets.name] = Dataset.petName(graph.seed)
-                this[Pets.birthDate] = Dataset.petBirthDate(graph.seed)
-                this[Pets.typeId] = graph.typeId
-                this[Pets.ownerId] = ownerIds[i]
-            }.map { it[Pets.id] }
-            Visits.batchInsert(graphs.indices, shouldReturnGeneratedValues = true) { i ->
-                val graph = graphs[i]
-                this[Visits.petId] = petIds[i]
-                this[Visits.visitDate] = Dataset.visitDate(graph.seed)
-                this[Visits.description] = Dataset.visitDescription(graph.seed)
-            }.map { it[Visits.id] }
+    fun keyset(): List<Pet> = keyset(params.nextKeysetCursor())
+
+    fun keyset(cursor: Long) = transaction(database) {
+        (Pets innerJoin Owners innerJoin Cities)
+            .selectAll()
+            .where { Pets.id greater cursor }
+            .orderBy(Pets.id)
+            .limit(Dataset.PAGE_SIZE)
+            .map { it.toPet() }
+    }
+
+    @Benchmark
+    fun dynamic(): List<PetRow> = dynamic(params.nextDynamicFilter())
+
+    fun dynamic(filter: Params.DynamicFilter) = transaction(database) {
+        val query = (Pets innerJoin Owners innerJoin Cities)
+            .select(Pets.name, Owners.lastName, Cities.name)
+            .where { Owners.cityId eq filter.cityId }
+        if (filter.byDate) query.andWhere { Pets.birthDate greaterEq filter.minBirthDate }
+        if (filter.byType) query.andWhere { Pets.typeId eq filter.typeId }
+        query.map { PetRow(it[Pets.name], it[Owners.lastName], it[Cities.name]) }
+    }
+
+    @Benchmark
+    fun multiStatement(): Long = multiStatement(params.nextMultiPetId())
+
+    fun multiStatement(petId: Long) = transaction(database) {
+        // The insert result carries the generated id and the inserted row, so no separate read-back.
+        val inserted = Visits.insert {
+            it[Visits.petId] = petId
+            it[Visits.visitDate] = Dataset.visitDate(petId)
+            it[Visits.description] = Dataset.visitDescription(petId)
         }
+        val id = inserted[Visits.id]
+        val description = inserted[Visits.description]
+        Visits.update({ Visits.id eq id }) { it[Visits.description] = "$description (rechecked)" }
+        id
+    }
+
+    @Benchmark
+    fun graphInsert(): List<Long> = graphInsert(params.nextGraphInserts())
+
+    fun graphInsert(graphs: List<Params.GraphInsert>) = transaction(database) {
+        val ownerIds = Owners.batchInsert(graphs) { graph ->
+            this[Owners.firstName] = Dataset.firstName(graph.seed)
+            this[Owners.lastName] = Dataset.lastName(graph.seed)
+            this[Owners.address] = Dataset.address(graph.seed)
+            this[Owners.telephone] = Dataset.telephone(graph.seed)
+            this[Owners.cityId] = graph.cityId
+        }.map { it[Owners.id] }
+        val petIds = Pets.batchInsert(graphs.indices) { i ->
+            val graph = graphs[i]
+            this[Pets.name] = Dataset.petName(graph.seed)
+            this[Pets.birthDate] = Dataset.petBirthDate(graph.seed)
+            this[Pets.typeId] = graph.typeId
+            this[Pets.ownerId] = ownerIds[i]
+        }.map { it[Pets.id] }
+        Visits.batchInsert(graphs.indices) { i ->
+            val graph = graphs[i]
+            this[Visits.petId] = petIds[i]
+            this[Visits.visitDate] = Dataset.visitDate(graph.seed)
+            this[Visits.description] = Dataset.visitDescription(graph.seed)
+        }.map { it[Visits.id] }
     }
 
     private fun ResultRow.toVisit() = Visit(
@@ -240,14 +229,4 @@ open class ExposedBenchmark {
         typeId = this[Pets.typeId],
         owner = owner,
     )
-
-    private fun Iterable<ResultRow>.groupIntoOwners(): List<OwnerWithPets> {
-        val owners = LinkedHashMap<Long, Owner>()
-        val pets = LinkedHashMap<Long, MutableList<Pet>>()
-        for (row in this) {
-            val owner = owners.getOrPut(row[Owners.id]) { row.toOwner() }
-            pets.getOrPut(owner.id) { mutableListOf() }.add(row.toPet(owner))
-        }
-        return owners.values.map { OwnerWithPets(it, pets.getValue(it.id)) }
-    }
 }

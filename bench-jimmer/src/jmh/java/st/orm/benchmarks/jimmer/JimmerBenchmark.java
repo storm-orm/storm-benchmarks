@@ -2,10 +2,12 @@ package st.orm.benchmarks.jimmer;
 
 import org.babyfish.jimmer.ImmutableObjects;
 import org.babyfish.jimmer.sql.JSqlClient;
-import org.babyfish.jimmer.sql.ast.mutation.BatchSaveResult;
+import org.babyfish.jimmer.sql.ast.mutation.AssociatedSaveMode;
 import org.babyfish.jimmer.sql.ast.mutation.SaveMode;
 import org.babyfish.jimmer.sql.ast.tuple.Tuple3;
 import org.babyfish.jimmer.sql.dialect.PostgresDialect;
+import org.babyfish.jimmer.sql.fetcher.Fetcher;
+import org.babyfish.jimmer.sql.runtime.ConnectionManager;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -25,8 +27,6 @@ import st.orm.benchmarks.common.Params;
 import st.orm.benchmarks.common.Sanity;
 
 import javax.sql.DataSource;
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -44,15 +44,21 @@ import java.util.concurrent.TimeUnit;
 @State(Scope.Benchmark)
 public class JimmerBenchmark {
 
+    private static final Fetcher<Pet> PET_WITH_OWNER = Fetchers.PET_FETCHER
+            .allScalarFields()
+            .owner(Fetchers.OWNER_FETCHER
+                    .allScalarFields()
+                    .city(Fetchers.CITY_FETCHER.allScalarFields()));
+
     DataSource dataSource;
     JSqlClient sqlClient;
     Params params;
 
     @Setup(Level.Trial)
-    public void setUp() throws SQLException {
+    public void setUp() {
         dataSource = BenchDatabase.dataSource();
         sqlClient = JSqlClient.newBuilder()
-                .setConnectionManager(org.babyfish.jimmer.sql.runtime.ConnectionManager.simpleConnectionManager(dataSource))
+                .setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
                 .setDialect(new PostgresDialect())
                 // Constraint-violation translation wraps every mutation in SAVEPOINT / RELEASE on
                 // PostgreSQL to classify failures into typed exceptions. These workloads never read
@@ -74,72 +80,59 @@ public class JimmerBenchmark {
 
     @Benchmark
     public Visit singleRowById() {
-        long id = params.nextVisitId();
-        return sqlClient.getEntities().findById(Visit.class, id);
+        return singleRowById(params.nextVisitId());
+    }
+
+    Visit singleRowById(long id) {
+        return sqlClient.findById(Visit.class, id);
     }
 
     @Benchmark
     public List<Pet> joinWithMapping10() {
-        return joinWithMapping(10);
+        return joinWithMapping(params.nextWindowBase(10), 10);
     }
 
     @Benchmark
     public List<Pet> joinWithMapping100() {
-        return joinWithMapping(100);
+        return joinWithMapping(params.nextWindowBase(100), 100);
     }
 
     @Benchmark
     public List<Pet> joinWithMapping1000() {
-        return joinWithMapping(1000);
+        return joinWithMapping(params.nextWindowBase(1000), 1000);
     }
 
-    private List<Pet> joinWithMapping(int rows) {
-        long base = params.nextWindowBase(rows);
+    List<Pet> joinWithMapping(long base, int rows) {
         PetTable table = PetTable.$;
         return sqlClient.createQuery(table)
                 .where(table.id().gt(base))
                 .where(table.id().le(base + rows))
-                .select(table.fetch(
-                        PetFetcher.$
-                                .allScalarFields()
-                                .owner(OwnerFetcher.$
-                                        .allScalarFields()
-                                        .city(CityFetcher.$.allScalarFields()))))
+                .select(table.fetch(PET_WITH_OWNER))
                 .execute();
     }
 
     @Benchmark
-    public Owner updateById() throws SQLException {
-        long id = params.nextOwnerId();
-        try (Connection connection = dataSource.getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                OwnerTable table = OwnerTable.$;
-                Owner owner = sqlClient.createQuery(table)
-                        .where(table.id().eq(id))
-                        .select(table)
-                        .execute(connection)
-                        .getFirst();
-                Owner updated = OwnerDraft.$.produce(owner,
-                        draft -> draft.setTelephone(Params.toggleTelephone(owner.telephone())));
-                sqlClient.getEntities()
-                        .saveCommand(updated)
-                        .setMode(SaveMode.UPDATE_ONLY)
-                        .execute(connection);
-                connection.commit();
-                return updated;
-            } catch (RuntimeException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(true);
-            }
-        }
+    public Owner updateById() {
+        return updateById(params.nextOwnerId());
+    }
+
+    Owner updateById(long id) {
+        return sqlClient.transaction(() -> {
+            Owner owner = sqlClient.findById(Owner.class, id);
+            // Jimmer writes the properties that are set, so an object with only these two updates one column.
+            return sqlClient.saveCommand(Immutables.createOwner(draft -> {
+                draft.setId(id);
+                draft.setTelephone(Params.toggleTelephone(owner.telephone()));
+            })).setMode(SaveMode.UPDATE_ONLY).execute().getModifiedEntity();
+        });
     }
 
     @Benchmark
     public List<Tuple3<String, String, String>> projection() {
-        long cityId = params.nextCityId();
+        return projection(params.nextCityId());
+    }
+
+    List<Tuple3<String, String, String>> projection(long cityId) {
         PetTable table = PetTable.$;
         return sqlClient.createQuery(table)
                 .where(table.owner().city().id().eq(cityId))
@@ -148,75 +141,63 @@ public class JimmerBenchmark {
     }
 
     @Benchmark
-    public List<Long> batchInsert() throws SQLException {
-        int base = params.nextBatchBase();
+    public List<Long> batchInsert() {
+        return batchInsert(params.nextBatchBase());
+    }
+
+    List<Long> batchInsert(int base) {
         List<Visit> visits = new ArrayList<>(Dataset.BATCH_SIZE);
         for (int i = 0; i < Dataset.BATCH_SIZE; i++) {
             int index = base + i;
             long petId = Params.petIdForBatch(base, i);
-            visits.add(VisitDraft.$.produce(draft -> {
+            visits.add(Immutables.createVisit(draft -> {
                 draft.setPet(ImmutableObjects.makeIdOnly(Pet.class, petId));
                 draft.setVisitDate(Dataset.visitDate(index));
                 draft.setDescription(Dataset.visitDescription(index));
             }));
         }
-        try (Connection connection = dataSource.getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                BatchSaveResult<Visit> result = sqlClient.getEntities()
-                        .saveEntitiesCommand(visits)
-                        .setMode(SaveMode.INSERT_ONLY)
-                        .execute(connection);
-                connection.commit();
-                List<Long> ids = new ArrayList<>(Dataset.BATCH_SIZE);
-                for (var item : result.getItems()) {
-                    ids.add(item.getModifiedEntity().id());
-                }
-                return ids;
-            } catch (RuntimeException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(true);
-            }
-        }
+        return sqlClient.transaction(() -> insertReturningIds(visits));
     }
 
     @Benchmark
     public List<Owner> objectGraph() {
-        long cityId = params.nextCityId();
+        return objectGraph(params.nextCityId());
+    }
+
+    List<Owner> objectGraph(long cityId) {
         OwnerTable table = OwnerTable.$;
         return sqlClient.createQuery(table)
                 .where(table.city().id().eq(cityId))
                 .orderBy(table.id().asc())
                 .select(table.fetch(
-                        OwnerFetcher.$
+                        Fetchers.OWNER_FETCHER
                                 .allScalarFields()
-                                .city(CityFetcher.$.allScalarFields())
-                                .pets(PetFetcher.$.allScalarFields())))
+                                .city(Fetchers.CITY_FETCHER.allScalarFields())
+                                .pets(Fetchers.PET_FETCHER.allScalarFields())))
                 .execute();
     }
 
     @Benchmark
     public List<Pet> keyset() {
-        long cursor = params.nextKeysetCursor();
+        return keyset(params.nextKeysetCursor());
+    }
+
+    List<Pet> keyset(long cursor) {
         PetTable table = PetTable.$;
         return sqlClient.createQuery(table)
                 .where(table.id().gt(cursor))
                 .orderBy(table.id().asc())
-                .select(table.fetch(
-                        PetFetcher.$
-                                .allScalarFields()
-                                .owner(OwnerFetcher.$
-                                        .allScalarFields()
-                                        .city(CityFetcher.$.allScalarFields()))))
+                .select(table.fetch(PET_WITH_OWNER))
                 .limit(Dataset.PAGE_SIZE)
                 .execute();
     }
 
     @Benchmark
     public List<Tuple3<String, String, String>> dynamic() {
-        Params.DynamicFilter filter = params.nextDynamicFilter();
+        return dynamic(params.nextDynamicFilter());
+    }
+
+    List<Tuple3<String, String, String>> dynamic(Params.DynamicFilter filter) {
         PetTable table = PetTable.$;
         // Jimmer ignores null predicates, its idiom for dynamic queries.
         return sqlClient.createQuery(table)
@@ -228,103 +209,63 @@ public class JimmerBenchmark {
     }
 
     @Benchmark
-    public Long multiStatement() throws SQLException {
-        long petId = params.nextMultiPetId();
-        try (Connection connection = dataSource.getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                Visit visit = VisitDraft.$.produce(draft -> {
-                    draft.setPet(ImmutableObjects.makeIdOnly(Pet.class, petId));
-                    draft.setVisitDate(Dataset.visitDate((int) petId));
-                    draft.setDescription(Dataset.visitDescription((int) petId));
-                });
-                // The save returns the modified entity with its generated id, so no reread is needed.
-                Visit saved = sqlClient.getEntities()
-                        .saveCommand(visit)
-                        .setMode(SaveMode.INSERT_ONLY)
-                        .execute(connection)
-                        .getModifiedEntity();
-                Visit updated = VisitDraft.$.produce(saved,
-                        draft -> draft.setDescription(saved.description() + " (rechecked)"));
-                sqlClient.getEntities()
-                        .saveCommand(updated)
-                        .setMode(SaveMode.UPDATE_ONLY)
-                        .execute(connection);
-                connection.commit();
-                return saved.id();
-            } catch (RuntimeException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(true);
-            }
-        }
+    public Long multiStatement() {
+        return multiStatement(params.nextMultiPetId());
+    }
+
+    Long multiStatement(long petId) {
+        return sqlClient.transaction(() -> {
+            // The save returns the modified entity with its generated id, so no reread is needed.
+            Visit visit = sqlClient.saveCommand(Immutables.createVisit(draft -> {
+                draft.setPet(ImmutableObjects.makeIdOnly(Pet.class, petId));
+                draft.setVisitDate(Dataset.visitDate(petId));
+                draft.setDescription(Dataset.visitDescription(petId));
+            })).setMode(SaveMode.INSERT_ONLY).execute().getModifiedEntity();
+            sqlClient.saveCommand(Immutables.createVisit(draft -> {
+                draft.setId(visit.id());
+                draft.setDescription(visit.description() + " (rechecked)");
+            })).setMode(SaveMode.UPDATE_ONLY).execute();
+            return visit.id();
+        });
     }
 
     @Benchmark
-    public List<Long> graphInsert() throws SQLException {
-        List<Params.GraphInsert> graphs = new ArrayList<>(Dataset.GRAPH_SIZE);
-        for (int i = 0; i < Dataset.GRAPH_SIZE; i++) {
-            graphs.add(params.nextGraphInsert());
-        }
-        try (Connection connection = dataSource.getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                List<Owner> ownerDrafts = new ArrayList<>(graphs.size());
-                for (Params.GraphInsert graph : graphs) {
-                    ownerDrafts.add(OwnerDraft.$.produce(draft -> {
-                        draft.setFirstName(Dataset.firstName(graph.seed()));
-                        draft.setLastName(Dataset.lastName(graph.seed()));
-                        draft.setAddress(Dataset.address(graph.seed()));
-                        draft.setTelephone(Dataset.telephone(graph.seed()));
-                        draft.setCity(ImmutableObjects.makeIdOnly(City.class, graph.cityId()));
-                    }));
-                }
-                List<Long> ownerIds = saveEntitiesReturningIds(connection, ownerDrafts, Owner::id);
-                List<Pet> petDrafts = new ArrayList<>(graphs.size());
-                for (int i = 0; i < graphs.size(); i++) {
-                    Params.GraphInsert graph = graphs.get(i);
-                    long ownerId = ownerIds.get(i);
-                    petDrafts.add(PetDraft.$.produce(draft -> {
-                        draft.setName(Dataset.petName(graph.seed()));
-                        draft.setBirthDate(Dataset.petBirthDate(graph.seed()));
-                        draft.setType(ImmutableObjects.makeIdOnly(PetType.class, graph.typeId()));
-                        draft.setOwner(ImmutableObjects.makeIdOnly(Owner.class, ownerId));
-                    }));
-                }
-                List<Long> petIds = saveEntitiesReturningIds(connection, petDrafts, Pet::id);
-                List<Visit> visitDrafts = new ArrayList<>(graphs.size());
-                for (int i = 0; i < graphs.size(); i++) {
-                    Params.GraphInsert graph = graphs.get(i);
-                    long petId = petIds.get(i);
-                    visitDrafts.add(VisitDraft.$.produce(draft -> {
-                        draft.setPet(ImmutableObjects.makeIdOnly(Pet.class, petId));
-                        draft.setVisitDate(Dataset.visitDate(graph.seed()));
-                        draft.setDescription(Dataset.visitDescription(graph.seed()));
-                    }));
-                }
-                List<Long> visitIds = saveEntitiesReturningIds(connection, visitDrafts, Visit::id);
-                connection.commit();
-                return visitIds;
-            } catch (RuntimeException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(true);
-            }
-        }
+    public List<Long> graphInsert() {
+        return graphInsert(params.nextGraphInserts());
     }
 
-    private <E> List<Long> saveEntitiesReturningIds(Connection connection, List<E> drafts,
-            java.util.function.ToLongFunction<E> id) {
-        BatchSaveResult<E> result = sqlClient.getEntities()
-                .saveEntitiesCommand(drafts)
-                .setMode(SaveMode.INSERT_ONLY)
-                .execute(connection);
-        List<Long> ids = new ArrayList<>(drafts.size());
-        for (var item : result.getItems()) {
-            ids.add(id.applyAsLong(item.getModifiedEntity()));
+    List<Long> graphInsert(List<Params.GraphInsert> graphs) {
+        List<Visit> visits = new ArrayList<>(Dataset.GRAPH_SIZE);
+        for (Params.GraphInsert graph : graphs) {
+            int seed = graph.seed();
+            Owner owner = Immutables.createOwner(draft -> {
+                draft.setFirstName(Dataset.firstName(seed));
+                draft.setLastName(Dataset.lastName(seed));
+                draft.setAddress(Dataset.address(seed));
+                draft.setTelephone(Dataset.telephone(seed));
+                draft.setCity(ImmutableObjects.makeIdOnly(City.class, graph.cityId()));
+            });
+            Pet pet = Immutables.createPet(draft -> {
+                draft.setName(Dataset.petName(seed));
+                draft.setBirthDate(Dataset.petBirthDate(seed));
+                draft.setType(ImmutableObjects.makeIdOnly(PetType.class, graph.typeId()));
+                draft.setOwner(owner);
+            });
+            visits.add(Immutables.createVisit(draft -> {
+                draft.setPet(pet);
+                draft.setVisitDate(Dataset.visitDate(seed));
+                draft.setDescription(Dataset.visitDescription(seed));
+            }));
         }
-        return ids;
+        // The save command writes the unsaved owners and pets the visits point to first, one batch per type.
+        return sqlClient.transaction(() -> insertReturningIds(visits));
+    }
+
+    private List<Long> insertReturningIds(List<Visit> visits) {
+        return sqlClient.saveEntitiesCommand(visits)
+                .setMode(SaveMode.INSERT_ONLY)
+                .setAssociatedModeAll(AssociatedSaveMode.APPEND)
+                .execute()
+                .getItems().stream().map(item -> item.getModifiedEntity().id()).toList();
     }
 }

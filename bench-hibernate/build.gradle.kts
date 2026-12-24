@@ -12,9 +12,16 @@ java {
 configurations["jmhImplementation"].extendsFrom(configurations["implementation"])
 configurations["jmhRuntimeOnly"].extendsFrom(configurations["runtimeOnly"])
 
+// The same entities written with Lombok. They are compiled, and not part of the benchmark.
+val lombok: SourceSet by sourceSets.creating
+tasks.check { dependsOn(lombok.classesTaskName) }
+
 dependencies {
     implementation(project(":bench-common"))
     implementation(libs.hibernate.core)
+    "lombokImplementation"(libs.hibernate.core)
+    "lombokCompileOnly"(libs.lombok)
+    "lombokAnnotationProcessor"(libs.lombok)
     runtimeOnly(libs.pgjdbc)
 }
 

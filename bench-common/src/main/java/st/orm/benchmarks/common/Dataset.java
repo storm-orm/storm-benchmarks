@@ -84,10 +84,20 @@ public final class Dataset {
     }
 
     public static LocalDate visitDate(int index) {
+        return visitDate((long) index);
+    }
+
+    /** The date of a visit whose index is an id. */
+    public static LocalDate visitDate(long index) {
         return VISIT_EPOCH.plusDays(index % 2000);
     }
 
     public static String visitDescription(int index) {
+        return visitDescription((long) index);
+    }
+
+    /** The description of a visit whose index is an id. */
+    public static String visitDescription(long index) {
         return "Checkup %d".formatted(index);
     }
 
