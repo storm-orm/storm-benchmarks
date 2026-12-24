@@ -85,7 +85,10 @@ public class JdbcBenchmark {
 
     @Benchmark
     public Visit singleRowById() throws SQLException {
-        long id = params.nextVisitId();
+        return singleRowById(params.nextVisitId());
+    }
+
+    Visit singleRowById(long id) throws SQLException {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "SELECT id, pet_id, visit_date, description FROM visit WHERE id = ?")) {
@@ -105,21 +108,20 @@ public class JdbcBenchmark {
 
     @Benchmark
     public List<Pet> joinWithMapping10() throws SQLException {
-        return joinWithMapping(10);
+        return joinWithMapping(params.nextWindowBase(10), 10);
     }
 
     @Benchmark
     public List<Pet> joinWithMapping100() throws SQLException {
-        return joinWithMapping(100);
+        return joinWithMapping(params.nextWindowBase(100), 100);
     }
 
     @Benchmark
     public List<Pet> joinWithMapping1000() throws SQLException {
-        return joinWithMapping(1000);
+        return joinWithMapping(params.nextWindowBase(1000), 1000);
     }
 
-    private List<Pet> joinWithMapping(int rows) throws SQLException {
-        long base = params.nextWindowBase(rows);
+    List<Pet> joinWithMapping(long base, int rows) throws SQLException {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      SELECT p.id, p.name, p.birth_date, p.type_id,
@@ -143,7 +145,10 @@ public class JdbcBenchmark {
 
     @Benchmark
     public Owner updateById() throws SQLException {
-        long id = params.nextOwnerId();
+        return updateById(params.nextOwnerId());
+    }
+
+    Owner updateById(long id) throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -185,7 +190,10 @@ public class JdbcBenchmark {
 
     @Benchmark
     public List<PetRow> projection() throws SQLException {
-        long cityId = params.nextCityId();
+        return projection(params.nextCityId());
+    }
+
+    List<PetRow> projection(long cityId) throws SQLException {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      SELECT p.name, o.last_name, c.name
@@ -206,7 +214,10 @@ public class JdbcBenchmark {
 
     @Benchmark
     public List<Long> batchInsert() throws SQLException {
-        int batchBase = params.nextBatchBase();
+        return batchInsert(params.nextBatchBase());
+    }
+
+    List<Long> batchInsert(int batchBase) throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -231,7 +242,10 @@ public class JdbcBenchmark {
 
     @Benchmark
     public List<OwnerWithPets> objectGraph() throws SQLException {
-        long cityId = params.nextCityId();
+        return objectGraph(params.nextCityId());
+    }
+
+    List<OwnerWithPets> objectGraph(long cityId) throws SQLException {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      SELECT o.id, o.first_name, o.last_name, o.address, o.telephone,
@@ -276,7 +290,10 @@ public class JdbcBenchmark {
 
     @Benchmark
     public List<Pet> keyset() throws SQLException {
-        long cursor = params.nextKeysetCursor();
+        return keyset(params.nextKeysetCursor());
+    }
+
+    List<Pet> keyset(long cursor) throws SQLException {
         // Page size is inlined as a literal, not bound: a literal LIMIT lets the planner pick an early-terminating
         // plan for the small page, where a bound LIMIT forces a slower generic plan. PAGE_SIZE is a trusted constant.
         try (Connection connection = dataSource.getConnection();
@@ -303,7 +320,10 @@ public class JdbcBenchmark {
 
     @Benchmark
     public List<PetRow> dynamic() throws SQLException {
-        Params.DynamicFilter filter = params.nextDynamicFilter();
+        return dynamic(params.nextDynamicFilter());
+    }
+
+    List<PetRow> dynamic(Params.DynamicFilter filter) throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT p.name, o.last_name, c.name
                 FROM pet p
@@ -338,8 +358,11 @@ public class JdbcBenchmark {
 
     @Benchmark
     public Long multiStatement() throws SQLException {
-        long petId = params.nextMultiPetId();
-        String description = Dataset.visitDescription((int) petId);
+        return multiStatement(params.nextMultiPetId());
+    }
+
+    Long multiStatement(long petId) throws SQLException {
+        String description = Dataset.visitDescription(petId);
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -348,7 +371,7 @@ public class JdbcBenchmark {
                         "INSERT INTO visit (pet_id, visit_date, description) VALUES (?, ?, ?)",
                         Statement.RETURN_GENERATED_KEYS)) {
                     insert.setLong(1, petId);
-                    insert.setObject(2, Dataset.visitDate((int) petId));
+                    insert.setObject(2, Dataset.visitDate(petId));
                     insert.setString(3, description);
                     insert.executeUpdate();
                     try (ResultSet keys = insert.getGeneratedKeys()) {
@@ -375,10 +398,10 @@ public class JdbcBenchmark {
 
     @Benchmark
     public List<Long> graphInsert() throws SQLException {
-        List<Params.GraphInsert> graphs = new ArrayList<>(Dataset.GRAPH_SIZE);
-        for (int i = 0; i < Dataset.GRAPH_SIZE; i++) {
-            graphs.add(params.nextGraphInsert());
-        }
+        return graphInsert(params.nextGraphInserts());
+    }
+
+    List<Long> graphInsert(List<Params.GraphInsert> graphs) throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             try {

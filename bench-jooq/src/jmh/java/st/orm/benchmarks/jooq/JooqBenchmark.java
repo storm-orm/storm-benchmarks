@@ -30,7 +30,6 @@ import st.orm.benchmarks.common.model.Models.PetRow;
 import st.orm.benchmarks.common.model.Models.Visit;
 
 import javax.sql.DataSource;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -78,7 +77,10 @@ public class JooqBenchmark {
 
     @Benchmark
     public Visit singleRowById() {
-        long id = params.nextVisitId();
+        return singleRowById(params.nextVisitId());
+    }
+
+    Visit singleRowById(long id) {
         return ctx.select(VISIT.ID, VISIT.PET_ID, VISIT.VISIT_DATE, VISIT.DESCRIPTION)
                 .from(VISIT)
                 .where(VISIT.ID.eq(id))
@@ -87,21 +89,20 @@ public class JooqBenchmark {
 
     @Benchmark
     public List<Pet> joinWithMapping10() {
-        return joinWithMapping(10);
+        return joinWithMapping(params.nextWindowBase(10), 10);
     }
 
     @Benchmark
     public List<Pet> joinWithMapping100() {
-        return joinWithMapping(100);
+        return joinWithMapping(params.nextWindowBase(100), 100);
     }
 
     @Benchmark
     public List<Pet> joinWithMapping1000() {
-        return joinWithMapping(1000);
+        return joinWithMapping(params.nextWindowBase(1000), 1000);
     }
 
-    private List<Pet> joinWithMapping(int rows) {
-        long base = params.nextWindowBase(rows);
+    List<Pet> joinWithMapping(long base, int rows) {
         return ctx.select(
                         PET.ID, PET.NAME, PET.BIRTH_DATE, PET.TYPE_ID,
                         row(OWNER.ID, OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE,
@@ -115,10 +116,13 @@ public class JooqBenchmark {
 
     @Benchmark
     public Long updateById() {
-        long id = params.nextOwnerId();
+        return updateById(params.nextOwnerId());
+    }
+
+    Long updateById(long id) {
         // UpdatableRecord.store() tracks changed fields and updates only those.
         return ctx.transactionResult(transaction -> {
-            var record = DSL.using(transaction).fetchOne(OWNER, OWNER.ID.eq(id));
+            var record = transaction.dsl().fetchOne(OWNER, OWNER.ID.eq(id));
             record.setTelephone(Params.toggleTelephone(record.getTelephone()));
             record.store();
             return record.getId();
@@ -127,7 +131,10 @@ public class JooqBenchmark {
 
     @Benchmark
     public List<PetRow> projection() {
-        long cityId = params.nextCityId();
+        return projection(params.nextCityId());
+    }
+
+    List<PetRow> projection(long cityId) {
         return ctx.select(PET.NAME, OWNER.LAST_NAME, CITY.NAME)
                 .from(PET)
                 .join(OWNER).on(PET.OWNER_ID.eq(OWNER.ID))
@@ -138,23 +145,29 @@ public class JooqBenchmark {
 
     @Benchmark
     public List<Long> batchInsert() {
-        int base = params.nextBatchBase();
+        return batchInsert(params.nextBatchBase());
+    }
+
+    List<Long> batchInsert(int base) {
         // The multi-row insert is atomic as a single statement; the transaction keeps the implementation
         // mechanism-robust, since larger batches would have to chunk into multiple statements.
         return ctx.transactionResult(transaction -> {
-            var insert = DSL.using(transaction)
+            var insert = transaction.dsl()
                     .insertInto(VISIT, VISIT.PET_ID, VISIT.VISIT_DATE, VISIT.DESCRIPTION);
             for (int i = 0; i < Dataset.BATCH_SIZE; i++) {
                 insert = insert.values(Params.petIdForBatch(base, i), Dataset.visitDate(base + i),
                         Dataset.visitDescription(base + i));
             }
-            return insert.returning(VISIT.ID).fetch().map(record -> record.get(VISIT.ID));
+            return insert.returning(VISIT.ID).fetch(VISIT.ID);
         });
     }
 
     @Benchmark
     public List<OwnerWithPets> objectGraph() {
-        long cityId = params.nextCityId();
+        return objectGraph(params.nextCityId());
+    }
+
+    List<OwnerWithPets> objectGraph(long cityId) {
         return ctx.select(
                         OWNER.ID, OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE,
                         CITY.ID, CITY.NAME,
@@ -177,7 +190,10 @@ public class JooqBenchmark {
 
     @Benchmark
     public List<Pet> keyset() {
-        long cursor = params.nextKeysetCursor();
+        return keyset(params.nextKeysetCursor());
+    }
+
+    List<Pet> keyset(long cursor) {
         // jOOQ's native keyset pagination: ORDER BY .. SEEK(cursor) LIMIT.
         return ctx.select(
                         PET.ID, PET.NAME, PET.BIRTH_DATE, PET.TYPE_ID,
@@ -196,7 +212,10 @@ public class JooqBenchmark {
 
     @Benchmark
     public List<PetRow> dynamic() {
-        Params.DynamicFilter filter = params.nextDynamicFilter();
+        return dynamic(params.nextDynamicFilter());
+    }
+
+    List<PetRow> dynamic(Params.DynamicFilter filter) {
         Condition condition = OWNER.CITY_ID.eq(filter.cityId());
         if (filter.byDate()) {
             condition = condition.and(PET.BIRTH_DATE.ge(filter.minBirthDate()));
@@ -214,12 +233,15 @@ public class JooqBenchmark {
 
     @Benchmark
     public Long multiStatement() {
-        long petId = params.nextMultiPetId();
-        String description = Dataset.visitDescription((int) petId);
+        return multiStatement(params.nextMultiPetId());
+    }
+
+    Long multiStatement(long petId) {
+        String description = Dataset.visitDescription(petId);
         return ctx.transactionResult(transaction -> {
-            DSLContext c = DSL.using(transaction);
+            DSLContext c = transaction.dsl();
             Long id = c.insertInto(VISIT, VISIT.PET_ID, VISIT.VISIT_DATE, VISIT.DESCRIPTION)
-                    .values(petId, Dataset.visitDate((int) petId), description)
+                    .values(petId, Dataset.visitDate(petId), description)
                     .returning(VISIT.ID)
                     .fetchOne()
                     .getId();
@@ -233,33 +255,33 @@ public class JooqBenchmark {
 
     @Benchmark
     public List<Long> graphInsert() {
-        List<Params.GraphInsert> graphs = new ArrayList<>(Dataset.GRAPH_SIZE);
-        for (int i = 0; i < Dataset.GRAPH_SIZE; i++) {
-            graphs.add(params.nextGraphInsert());
-        }
+        return graphInsert(params.nextGraphInserts());
+    }
+
+    List<Long> graphInsert(List<Params.GraphInsert> graphs) {
         return ctx.transactionResult(transaction -> {
-            DSLContext c = DSL.using(transaction);
+            DSLContext c = transaction.dsl();
             var ownerInsert = c.insertInto(OWNER,
                     OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE, OWNER.CITY_ID);
             for (Params.GraphInsert graph : graphs) {
                 ownerInsert = ownerInsert.values(Dataset.firstName(graph.seed()), Dataset.lastName(graph.seed()),
                         Dataset.address(graph.seed()), Dataset.telephone(graph.seed()), graph.cityId());
             }
-            List<Long> ownerIds = ownerInsert.returning(OWNER.ID).fetch().map(record -> record.get(OWNER.ID));
+            List<Long> ownerIds = ownerInsert.returning(OWNER.ID).fetch(OWNER.ID);
             var petInsert = c.insertInto(PET, PET.NAME, PET.BIRTH_DATE, PET.TYPE_ID, PET.OWNER_ID);
             for (int i = 0; i < graphs.size(); i++) {
                 Params.GraphInsert graph = graphs.get(i);
                 petInsert = petInsert.values(Dataset.petName(graph.seed()), Dataset.petBirthDate(graph.seed()),
                         graph.typeId(), ownerIds.get(i));
             }
-            List<Long> petIds = petInsert.returning(PET.ID).fetch().map(record -> record.get(PET.ID));
+            List<Long> petIds = petInsert.returning(PET.ID).fetch(PET.ID);
             var visitInsert = c.insertInto(VISIT, VISIT.PET_ID, VISIT.VISIT_DATE, VISIT.DESCRIPTION);
             for (int i = 0; i < graphs.size(); i++) {
                 Params.GraphInsert graph = graphs.get(i);
                 visitInsert = visitInsert.values(petIds.get(i), Dataset.visitDate(graph.seed()),
                         Dataset.visitDescription(graph.seed()));
             }
-            return visitInsert.returning(VISIT.ID).fetch().map(record -> record.get(VISIT.ID));
+            return visitInsert.returning(VISIT.ID).fetch(VISIT.ID);
         });
     }
 }

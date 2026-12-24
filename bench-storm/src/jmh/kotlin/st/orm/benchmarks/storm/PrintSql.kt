@@ -6,9 +6,7 @@ import st.orm.benchmarks.common.Params
 import st.orm.Ref
 import st.orm.Scrollable
 import st.orm.core.template.SqlInterceptor
-import st.orm.repository.select
 import st.orm.template.ORMTemplate
-import st.orm.template.PredicateBuilder
 import st.orm.template.and
 import st.orm.template.eq
 import st.orm.template.greater
@@ -41,13 +39,11 @@ fun main() {
     }
 
     show("joinWithMapping") {
-        pets.select()
-            .where((Pet_.id greater 0L) and (Pet_.id lessEq 100L))
-            .resultList
+        pets.findAll((Pet_.id greater 0L) and (Pet_.id lessEq 100L))
     }
 
     show("projection") {
-        pets.select<PetRow, _, _> { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
+        pets.select(PetRow::class) { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
             .where(Pet_.owner.city.id eq 1L)
             .resultList
     }
@@ -74,8 +70,7 @@ fun main() {
     }
 
     show("objectGraph") {
-        pets.select()
-            .where(Pet_.owner.city.id eq 1L)
+        pets.select(Pet_.owner.city.id eq 1L)
             .orderBy(Pet_.owner)
             .resultGroupedBy(Pet_.owner)
             .map { (owner, ownerPets) -> OwnerWithPets(owner, ownerPets) }
@@ -86,11 +81,10 @@ fun main() {
     }
 
     show("dynamic (city + date + type)") {
-        var predicate: PredicateBuilder<Pet, *, *> = Pet_.owner.city.id eq 1L
-        predicate = predicate and (Pet_.birthDate greaterEq Dataset.DYNAMIC_MIN_BIRTH_DATE)
-        predicate = predicate and (Pet_.type eq refById<PetType>(1L))
-        pets.select<PetRow, _, _> { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
-            .where(predicate)
+        pets.select(PetRow::class) { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
+            .where(Pet_.owner.city.id eq 1L)
+            .where(Pet_.birthDate greaterEq Dataset.DYNAMIC_MIN_BIRTH_DATE)
+            .where(Pet_.type.id eq 1L)
             .resultList
     }
 

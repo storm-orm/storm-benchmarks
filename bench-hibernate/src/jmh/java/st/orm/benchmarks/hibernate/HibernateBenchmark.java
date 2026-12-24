@@ -2,6 +2,7 @@ package st.orm.benchmarks.hibernate;
 
 import org.hibernate.SessionFactory;
 import org.hibernate.boot.MetadataSources;
+import org.hibernate.boot.model.naming.PhysicalNamingStrategySnakeCaseImpl;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.cfg.AvailableSettings;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -21,12 +22,6 @@ import st.orm.benchmarks.common.BenchDatabase;
 import st.orm.benchmarks.common.Dataset;
 import st.orm.benchmarks.common.Params;
 import st.orm.benchmarks.common.Sanity;
-import st.orm.benchmarks.hibernate.Entities.City;
-import st.orm.benchmarks.hibernate.Entities.Owner;
-import st.orm.benchmarks.hibernate.Entities.Pet;
-import st.orm.benchmarks.hibernate.Entities.PetRow;
-import st.orm.benchmarks.hibernate.Entities.PetType;
-import st.orm.benchmarks.hibernate.Entities.Visit;
 
 import javax.sql.DataSource;
 import java.util.ArrayList;
@@ -58,14 +53,15 @@ public class HibernateBenchmark {
                 .applySetting(AvailableSettings.JAKARTA_NON_JTA_DATASOURCE, dataSource)
                 .applySetting(AvailableSettings.STATEMENT_BATCH_SIZE, 50)
                 .applySetting(AvailableSettings.ORDER_INSERTS, true)
-                .applySetting(AvailableSettings.SHOW_SQL, false)
+                // The snake case naming that Spring Boot applies too: the column of firstName is first_name.
+                .applySetting(AvailableSettings.PHYSICAL_NAMING_STRATEGY, new PhysicalNamingStrategySnakeCaseImpl())
                 .build();
         sessionFactory = new MetadataSources(registry)
-                .addAnnotatedClass(Entities.City.class)
-                .addAnnotatedClass(Entities.Owner.class)
-                .addAnnotatedClass(Entities.PetType.class)
-                .addAnnotatedClass(Entities.Pet.class)
-                .addAnnotatedClass(Entities.Visit.class)
+                .addAnnotatedClass(City.class)
+                .addAnnotatedClass(Owner.class)
+                .addAnnotatedClass(PetType.class)
+                .addAnnotatedClass(Pet.class)
+                .addAnnotatedClass(Visit.class)
                 .buildMetadata()
                 .buildSessionFactory();
         params = new Params();
@@ -87,27 +83,29 @@ public class HibernateBenchmark {
 
     @Benchmark
     public Visit singleRowById() {
-        long id = params.nextVisitId();
+        return singleRowById(params.nextVisitId());
+    }
+
+    Visit singleRowById(long id) {
         return sessionFactory.fromSession(session -> session.find(Visit.class, id));
     }
 
     @Benchmark
     public List<Pet> joinWithMapping10() {
-        return joinWithMapping(10);
+        return joinWithMapping(params.nextWindowBase(10), 10);
     }
 
     @Benchmark
     public List<Pet> joinWithMapping100() {
-        return joinWithMapping(100);
+        return joinWithMapping(params.nextWindowBase(100), 100);
     }
 
     @Benchmark
     public List<Pet> joinWithMapping1000() {
-        return joinWithMapping(1000);
+        return joinWithMapping(params.nextWindowBase(1000), 1000);
     }
 
-    private List<Pet> joinWithMapping(int rows) {
-        long base = params.nextWindowBase(rows);
+    List<Pet> joinWithMapping(long base, int rows) {
         return sessionFactory.fromSession(session -> session
                 .createSelectionQuery(
                         "from Pet p join fetch p.owner o join fetch o.city where p.id > :base and p.id <= :top",
@@ -119,7 +117,10 @@ public class HibernateBenchmark {
 
     @Benchmark
     public Owner updateById() {
-        long id = params.nextOwnerId();
+        return updateById(params.nextOwnerId());
+    }
+
+    Owner updateById(long id) {
         // Dirty checking: the flush at commit detects the change and issues the UPDATE.
         return sessionFactory.fromTransaction(session -> {
             Owner owner = session.find(Owner.class, id);
@@ -130,7 +131,10 @@ public class HibernateBenchmark {
 
     @Benchmark
     public List<PetRow> projection() {
-        long cityId = params.nextCityId();
+        return projection(params.nextCityId());
+    }
+
+    List<PetRow> projection(long cityId) {
         return sessionFactory.fromSession(session -> session
                 .createSelectionQuery(
                         "select p.name, o.lastName, c.name from Pet p join p.owner o join o.city c where c.id = :cityId",
@@ -141,7 +145,10 @@ public class HibernateBenchmark {
 
     @Benchmark
     public List<Long> batchInsert() {
-        int base = params.nextBatchBase();
+        return batchInsert(params.nextBatchBase());
+    }
+
+    List<Long> batchInsert(int base) {
         return sessionFactory.fromTransaction(session -> {
             List<Visit> visits = new ArrayList<>(Dataset.BATCH_SIZE);
             for (int i = 0; i < Dataset.BATCH_SIZE; i++) {
@@ -151,20 +158,19 @@ public class HibernateBenchmark {
                 visits.add(visit);
             }
             session.flush();
-            List<Long> ids = new ArrayList<>(visits.size());
-            for (Visit visit : visits) {
-                ids.add(visit.getId());
-            }
-            return ids;
+            return visits.stream().map(Visit::getId).toList();
         });
     }
 
     @Benchmark
     public List<Owner> objectGraph() {
-        long cityId = params.nextCityId();
+        return objectGraph(params.nextCityId());
+    }
+
+    List<Owner> objectGraph(long cityId) {
         return sessionFactory.fromSession(session -> session
                 .createSelectionQuery(
-                        "select distinct o from Owner o join fetch o.pets join fetch o.city where o.city.id = :cityId",
+                        "from Owner o join fetch o.pets join fetch o.city where o.city.id = :cityId",
                         Owner.class)
                 .setParameter("cityId", cityId)
                 .getResultList());
@@ -172,7 +178,10 @@ public class HibernateBenchmark {
 
     @Benchmark
     public List<Pet> keyset() {
-        long cursor = params.nextKeysetCursor();
+        return keyset(params.nextKeysetCursor());
+    }
+
+    List<Pet> keyset(long cursor) {
         return sessionFactory.fromSession(session -> session
                 .createSelectionQuery(
                         // The literal limit lets PostgreSQL settle on a cached generic plan; a bound
@@ -186,7 +195,10 @@ public class HibernateBenchmark {
 
     @Benchmark
     public List<PetRow> dynamic() {
-        Params.DynamicFilter filter = params.nextDynamicFilter();
+        return dynamic(params.nextDynamicFilter());
+    }
+
+    List<PetRow> dynamic(Params.DynamicFilter filter) {
         StringBuilder hql = new StringBuilder(
                 "select p.name, o.lastName, c.name from Pet p join p.owner o join o.city c where o.city.id = :cityId");
         if (filter.byDate()) {
@@ -210,10 +222,13 @@ public class HibernateBenchmark {
 
     @Benchmark
     public Long multiStatement() {
-        long petId = params.nextMultiPetId();
+        return multiStatement(params.nextMultiPetId());
+    }
+
+    Long multiStatement(long petId) {
         return sessionFactory.fromTransaction(session -> {
             Pet pet = session.getReference(Pet.class, petId);
-            Visit visit = new Visit(pet, Dataset.visitDate((int) petId), Dataset.visitDescription((int) petId));
+            Visit visit = new Visit(pet, Dataset.visitDate(petId), Dataset.visitDescription(petId));
             session.persist(visit);
             session.flush();
             // The persisted instance is managed with its id assigned; amend it and let dirty checking flush.
@@ -224,10 +239,10 @@ public class HibernateBenchmark {
 
     @Benchmark
     public List<Long> graphInsert() {
-        List<Params.GraphInsert> graphs = new ArrayList<>(Dataset.GRAPH_SIZE);
-        for (int i = 0; i < Dataset.GRAPH_SIZE; i++) {
-            graphs.add(params.nextGraphInsert());
-        }
+        return graphInsert(params.nextGraphInserts());
+    }
+
+    List<Long> graphInsert(List<Params.GraphInsert> graphs) {
         return sessionFactory.fromTransaction(session -> {
             List<Visit> visits = new ArrayList<>(graphs.size());
             for (Params.GraphInsert graph : graphs) {

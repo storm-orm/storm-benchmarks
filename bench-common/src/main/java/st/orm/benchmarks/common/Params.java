@@ -1,6 +1,8 @@
 package st.orm.benchmarks.common;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Deterministic parameter cycling for benchmark invocations. Every library
@@ -86,6 +88,15 @@ public final class Params {
         long typeId = (n % Dataset.PET_TYPES) + 1;
         int seed = (int) (n % Dataset.OWNERS) + 1;
         return new GraphInsert(cityId, typeId, seed);
+    }
+
+    /** Parameters for the {@link Dataset#GRAPH_SIZE} graphs of the next graph-insert invocation. */
+    public List<GraphInsert> nextGraphInserts() {
+        List<GraphInsert> graphs = new ArrayList<>(Dataset.GRAPH_SIZE);
+        for (int i = 0; i < Dataset.GRAPH_SIZE; i++) {
+            graphs.add(nextGraphInsert());
+        }
+        return graphs;
     }
 
     /**

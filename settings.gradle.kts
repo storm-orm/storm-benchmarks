@@ -29,4 +29,5 @@ include(
     "bench-exposed-dao",
     "bench-ktorm",
     "bench-jimmer",
+    "kotlin-forms",
 )

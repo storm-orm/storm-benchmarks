@@ -20,9 +20,7 @@ import st.orm.benchmarks.common.Sanity
 import st.orm.Ref
 import st.orm.Scrollable
 import st.orm.repository.EntityRepository
-import st.orm.repository.select
 import st.orm.template.ORMTemplate
-import st.orm.template.PredicateBuilder
 import st.orm.template.and
 import st.orm.template.eq
 import st.orm.template.greater
@@ -75,49 +73,42 @@ open class StormBenchmark {
     }
 
     @Benchmark
-    fun singleRowById(): Visit {
-        val id = params.nextVisitId()
-        return visits.getById(id)
+    fun singleRowById(): Visit = singleRowById(params.nextVisitId())
+
+    fun singleRowById(id: Long) = visits.getById(id)
+
+    @Benchmark
+    fun joinWithMapping10(): List<Pet> = joinWithMapping(params.nextWindowBase(10), 10)
+
+    @Benchmark
+    fun joinWithMapping100(): List<Pet> = joinWithMapping(params.nextWindowBase(100), 100)
+
+    @Benchmark
+    fun joinWithMapping1000(): List<Pet> = joinWithMapping(params.nextWindowBase(1000), 1000)
+
+    fun joinWithMapping(base: Long, rows: Int) =
+        pets.findAll((Pet_.id greater base) and (Pet_.id lessEq base + rows))
+
+    @Benchmark
+    fun updateById(): OwnerCityRef = updateById(params.nextOwnerId())
+
+    fun updateById(id: Long) = transactionBlocking {
+        val owner = owners.getById(id)
+        owner.copy(telephone = Params.toggleTelephone(owner.telephone)).also { owners.update(it) }
     }
 
     @Benchmark
-    fun joinWithMapping10(): List<Pet> = joinWithMapping(10)
+    fun projection(): List<PetRow> = projection(params.nextCityId())
 
-    @Benchmark
-    fun joinWithMapping100(): List<Pet> = joinWithMapping(100)
-
-    @Benchmark
-    fun joinWithMapping1000(): List<Pet> = joinWithMapping(1000)
-
-    private fun joinWithMapping(rows: Int): List<Pet> {
-        val base = params.nextWindowBase(rows)
-        return pets.select()
-            .where((Pet_.id greater base) and (Pet_.id lessEq base + rows))
-            .resultList
-    }
-
-    @Benchmark
-    fun updateById(): OwnerCityRef {
-        val id = params.nextOwnerId()
-        return transactionBlocking {
-            val owner = owners.getById(id)
-            val updated = owner.copy(telephone = Params.toggleTelephone(owner.telephone))
-            owners.update(updated)
-            updated
-        }
-    }
-
-    @Benchmark
-    fun projection(): List<PetRow> {
-        val cityId = params.nextCityId()
-        return pets.select<PetRow, _, _> { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
+    fun projection(cityId: Long) =
+        pets.select(PetRow::class) { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
             .where(Pet_.owner.city.id eq cityId)
             .resultList
-    }
 
     @Benchmark
-    fun batchInsert(): List<Long> {
-        val base = params.nextBatchBase()
+    fun batchInsert(): List<Long> = batchInsert(params.nextBatchBase())
+
+    fun batchInsert(base: Int) = transactionBlocking {
         val newVisits = (0 until Dataset.BATCH_SIZE).map { i ->
             Visit(
                 pet = refById<Pet>(Params.petIdForBatch(base, i)),
@@ -127,91 +118,81 @@ open class StormBenchmark {
         }
         // The batch runs on a single connection either way; the transaction makes it atomic, matching the
         // insert semantics of the other implementations.
-        return transactionBlocking {
-            visits.insertAndFetchIds(newVisits)
-        }
+        visits.insertAndFetchIds(newVisits)
     }
 
     @Benchmark
-    fun objectGraph(): List<OwnerWithPets> {
-        val cityId = params.nextCityId()
-        return pets.select()
-            .where(Pet_.owner.city.id eq cityId)
-            .orderBy(Pet_.owner)
-            .resultGroupedBy(Pet_.owner)
-            .map { (owner, ownerPets) -> OwnerWithPets(owner, ownerPets) }
+    fun objectGraph(): List<OwnerWithPets> = objectGraph(params.nextCityId())
+
+    fun objectGraph(cityId: Long) = pets.select(Pet_.owner.city.id eq cityId)
+        .orderBy(Pet_.owner)
+        .resultGroupedBy(Pet_.owner)
+        .map { (owner, ownerPets) -> OwnerWithPets(owner, ownerPets) }
+
+    @Benchmark
+    fun keyset(): List<Pet> = keyset(params.nextKeysetCursor())
+
+    // Scroll (keyset) pagination: the request states the key and the page size, the position
+    // seeks past the cursor.
+    fun keyset(cursor: Long) =
+        pets.scroll(Scrollable.of(Pet_.id, Dataset.PAGE_SIZE).after(cursor)).content
+
+    @Benchmark
+    fun dynamic(): List<PetRow> = dynamic(params.nextDynamicFilter())
+
+    fun dynamic(filter: Params.DynamicFilter): List<PetRow> {
+        var query = pets.select(PetRow::class) { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
+            .where(Pet_.owner.city.id eq filter.cityId)
+        if (filter.byDate) query = query.where(Pet_.birthDate greaterEq filter.minBirthDate)
+        if (filter.byType) query = query.where(Pet_.type.id eq filter.typeId)
+        return query.resultList
     }
 
     @Benchmark
-    fun keyset(): List<Pet> {
-        val cursor = params.nextKeysetCursor()
-        // Scroll (keyset) pagination: the request states the key and the page size, the position
-        // seeks past the cursor.
-        return pets.scroll(Scrollable.of(Pet_.id, Dataset.PAGE_SIZE).after(cursor)).content
+    fun multiStatement(): Long = multiStatement(params.nextMultiPetId())
+
+    fun multiStatement(petId: Long) = transactionBlocking {
+        // Insert returning the generated key, then update by that id, two statements with a data dependency.
+        val visit = Visit(
+            pet = refById<Pet>(petId),
+            visitDate = Dataset.visitDate(petId),
+            description = Dataset.visitDescription(petId),
+        )
+        val id = visits.insertAndFetchId(visit)
+        visits.update(visit.copy(id = id, description = "${visit.description} (rechecked)"))
+        id
     }
 
     @Benchmark
-    fun dynamic(): List<PetRow> {
-        val filter = params.nextDynamicFilter()
-        var predicate: PredicateBuilder<Pet, *, *> = Pet_.owner.city.id eq filter.cityId
-        if (filter.byDate) {
-            predicate = predicate and (Pet_.birthDate greaterEq filter.minBirthDate)
-        }
-        if (filter.byType) {
-            predicate = predicate and (Pet_.type eq refById<PetType>(filter.typeId))
-        }
-        return pets.select<PetRow, _, _> { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
-            .where(predicate)
-            .resultList
-    }
+    fun graphInsert(): List<Long> = graphInsert(params.nextGraphInserts())
 
-    @Benchmark
-    fun multiStatement(): Long {
-        val petId = params.nextMultiPetId()
-        return transactionBlocking {
-            // Insert returning the generated key, then update by that id, two statements with a data dependency.
-            val visit = Visit(
-                pet = refById<Pet>(petId),
-                visitDate = Dataset.visitDate(petId.toInt()),
-                description = Dataset.visitDescription(petId.toInt()),
+    fun graphInsert(graphs: List<Params.GraphInsert>) = transactionBlocking {
+        // Build the unsaved graphs in memory, rooted at the visits. Passing only the visits, the write set's
+        // insertion closure discovers every unsaved pet and owner through the refs and writes them with one
+        // batch per type per dependency level: all owners, then all pets, then all visits, propagating keys.
+        val visits = graphs.map { graph ->
+            val seed = graph.seed
+            val owner = Owner(
+                firstName = Dataset.firstName(seed),
+                lastName = Dataset.lastName(seed),
+                address = Dataset.address(seed),
+                telephone = Dataset.telephone(seed),
+                city = City(id = graph.cityId, name = ""),
             )
-            val id = visits.insertAndFetchId(visit)
-            visits.update(visit.copy(id = id, description = "${visit.description} (rechecked)"))
-            id
+            val pet = Pet(
+                name = Dataset.petName(seed),
+                birthDate = Dataset.petBirthDate(seed),
+                type = refById<PetType>(graph.typeId),
+                owner = owner,
+            )
+            Visit(
+                pet = Ref.of(pet),
+                visitDate = Dataset.visitDate(seed),
+                description = Dataset.visitDescription(seed),
+            )
         }
-    }
-
-    @Benchmark
-    fun graphInsert(): List<Long> {
-        val graphs = (0 until Dataset.GRAPH_SIZE).map { params.nextGraphInsert() }
-        return transactionBlocking {
-            // Build the unsaved graphs in memory, rooted at the visits. Passing only the visits, the write set's
-            // insertion closure discovers every unsaved pet and owner through the refs and writes them with one
-            // batch per type per dependency level: all owners, then all pets, then all visits, propagating keys.
-            val visits = graphs.map { graph ->
-                val seed = graph.seed
-                val owner = Owner(
-                    firstName = Dataset.firstName(seed),
-                    lastName = Dataset.lastName(seed),
-                    address = Dataset.address(seed),
-                    telephone = Dataset.telephone(seed),
-                    city = City(id = graph.cityId, name = ""),
-                )
-                val pet = Pet(
-                    name = Dataset.petName(seed),
-                    birthDate = Dataset.petBirthDate(seed),
-                    type = refById<PetType>(graph.typeId),
-                    owner = owner,
-                )
-                Visit(
-                    pet = Ref.of(pet),
-                    visitDate = Dataset.visitDate(seed),
-                    description = Dataset.visitDescription(seed),
-                )
-            }
-            // The write set reports the visit keys it already holds for propagation; insertAndFetch
-            // remains the API for callers who need the rows re-read with database-applied state.
-            orm.writeSet().insertAndFetchIds(visits)
-        }
+        // The write set reports the visit keys it already holds for propagation; insertAndFetch
+        // remains the API for callers who need the rows re-read with database-applied state.
+        orm.writeSet().insertAndFetchIds(visits)
     }
 }
