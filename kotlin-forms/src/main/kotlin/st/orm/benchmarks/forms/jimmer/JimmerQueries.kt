@@ -3,7 +3,7 @@ package st.orm.benchmarks.forms.jimmer
 import org.babyfish.jimmer.kt.makeIdOnly
 import org.babyfish.jimmer.sql.ast.mutation.AssociatedSaveMode
 import org.babyfish.jimmer.sql.ast.mutation.SaveMode
-import org.babyfish.jimmer.sql.ast.tuple.Tuple3
+import org.babyfish.jimmer.sql.fetcher.ReferenceFetchType
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.asc
 import org.babyfish.jimmer.sql.kt.ast.expression.eq
@@ -19,9 +19,9 @@ class JimmerQueries(private val sqlClient: KSqlClient) {
 
     private val petFetcher = newFetcher(Pet::class).by {
         allScalarFields()
-        owner {
+        owner(ReferenceFetchType.JOIN_ALWAYS) {
             allScalarFields()
-            city { allScalarFields() }
+            city(ReferenceFetchType.JOIN_ALWAYS) { allScalarFields() }
         }
     }
 
@@ -57,7 +57,7 @@ class JimmerQueries(private val sqlClient: KSqlClient) {
         orderBy(table.id.asc())
         select(table.fetchBy {
             allScalarFields()
-            city { allScalarFields() }
+            city(ReferenceFetchType.JOIN_ALWAYS) { allScalarFields() }
             pets { allScalarFields() }
         })
     }.execute()
