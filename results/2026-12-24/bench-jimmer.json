@@ -1,0 +1,1024 @@
+[
+    {
+        "jmhVersion" : "1.36",
+        "benchmark" : "st.orm.benchmarks.jimmer.JimmerBenchmark.batchInsert",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 5,
+        "jvm" : "/usr/lib/jvm/temurin-21-jdk-amd64/bin/java",
+        "jvmArgs" : [
+            "-Dfile.encoding=UTF-8",
+            "-Djava.io.tmpdir=/home/runner/work/storm-benchmarks/storm-benchmarks/bench-jimmer/build/tmp/jmh",
+            "-Duser.country",
+            "-Duser.language=en",
+            "-Duser.variant",
+            "-Dbench.jdbc.url=jdbc:postgresql://127.0.0.1:32768/bench"
+        ],
+        "jdkVersion" : "21.0.13.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.13.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 6038.46072548138,
+            "scoreError" : 60.730366255052935,
+            "scoreConfidence" : [
+                5977.730359226327,
+                6099.191091736433
+            ],
+            "scorePercentiles" : {
+                "0.0" : 5905.8625,
+                "50.0" : 6024.5135642570285,
+                "90.0" : 6147.899549295111,
+                "95.0" : 6273.472818227685,
+                "99.0" : 6293.963538784067,
+                "99.9" : 6293.963538784067,
+                "99.99" : 6293.963538784067,
+                "99.999" : 6293.963538784067,
+                "99.9999" : 6293.963538784067,
+                "100.0" : 6293.963538784067
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    5968.28475944334,
+                    6012.071162,
+                    5999.804351297405,
+                    6074.557825910932,
+                    5905.8625
+                ],
+                [
+                    6024.471965863454,
+                    6071.648557575758,
+                    6096.058490872211,
+                    6018.04648496994,
+                    6024.5135642570285
+                ],
+                [
+                    6026.587987951807,
+                    6293.963538784067,
+                    6069.660523232324,
+                    6024.987987951808,
+                    5944.446283168317
+                ],
+                [
+                    6009.871018,
+                    6047.958150905432,
+                    6018.1195250501005,
+                    5963.392892857143,
+                    5960.304577380953
+                ],
+                [
+                    6041.979855130785,
+                    6013.604498997996,
+                    6087.113939148073,
+                    6225.661136929461,
+                    6038.546559356137
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.36",
+        "benchmark" : "st.orm.benchmarks.jimmer.JimmerBenchmark.dynamic",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 5,
+        "jvm" : "/usr/lib/jvm/temurin-21-jdk-amd64/bin/java",
+        "jvmArgs" : [
+            "-Dfile.encoding=UTF-8",
+            "-Djava.io.tmpdir=/home/runner/work/storm-benchmarks/storm-benchmarks/bench-jimmer/build/tmp/jmh",
+            "-Duser.country",
+            "-Duser.language=en",
+            "-Duser.variant",
+            "-Dbench.jdbc.url=jdbc:postgresql://127.0.0.1:32768/bench"
+        ],
+        "jdkVersion" : "21.0.13.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.13.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 934.6281067862163,
+            "scoreError" : 4.8395910832445095,
+            "scoreConfidence" : [
+                929.7885157029718,
+                939.4676978694608
+            ],
+            "scorePercentiles" : {
+                "0.0" : 924.6546089368259,
+                "50.0" : 933.9068826641768,
+                "90.0" : 943.8142365827593,
+                "95.0" : 949.1649498956134,
+                "99.0" : 950.28844870171,
+                "99.9" : 950.28844870171,
+                "99.99" : 950.28844870171,
+                "99.999" : 950.28844870171,
+                "99.9999" : 950.28844870171,
+                "100.0" : 950.28844870171
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    950.28844870171,
+                    936.9853663335415,
+                    939.6393485750078,
+                    940.1832236842105,
+                    937.2004106808245
+                ],
+                [
+                    940.5499294670847,
+                    936.3937996254682,
+                    929.2202155466089,
+                    924.6546089368259,
+                    924.864128505393
+                ],
+                [
+                    946.543452681388,
+                    926.1979608024691,
+                    936.3377575663027,
+                    933.1298771766169,
+                    927.5756884080371
+                ],
+                [
+                    933.2358180404354,
+                    927.1659756097561,
+                    930.7357158808933,
+                    933.408099844479,
+                    931.2184761166253
+                ],
+                [
+                    941.9947591836735,
+                    933.9068826641768,
+                    936.6961383078363,
+                    931.3548618870267,
+                    936.2217254290172
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.36",
+        "benchmark" : "st.orm.benchmarks.jimmer.JimmerBenchmark.graphInsert",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 5,
+        "jvm" : "/usr/lib/jvm/temurin-21-jdk-amd64/bin/java",
+        "jvmArgs" : [
+            "-Dfile.encoding=UTF-8",
+            "-Djava.io.tmpdir=/home/runner/work/storm-benchmarks/storm-benchmarks/bench-jimmer/build/tmp/jmh",
+            "-Duser.country",
+            "-Duser.language=en",
+            "-Duser.variant",
+            "-Dbench.jdbc.url=jdbc:postgresql://127.0.0.1:32768/bench"
+        ],
+        "jdkVersion" : "21.0.13.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.13.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 3868.314370370027,
+            "scoreError" : 46.827738987318256,
+            "scoreConfidence" : [
+                3821.4866313827088,
+                3915.1421093573454
+            ],
+            "scorePercentiles" : {
+                "0.0" : 3787.3089129886507,
+                "50.0" : 3859.963588688946,
+                "90.0" : 3957.0226855388305,
+                "95.0" : 3993.440993032013,
+                "99.0" : 4006.110415220294,
+                "99.9" : 4006.110415220294,
+                "99.99" : 4006.110415220294,
+                "99.999" : 4006.110415220294,
+                "99.9999" : 4006.110415220294,
+                "100.0" : 4006.110415220294
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    3819.0955954198475,
+                    3787.3089129886507,
+                    3800.076946835443,
+                    3805.84464765526,
+                    3794.724733249052
+                ],
+                [
+                    3824.5874662420383,
+                    3795.9199279393174,
+                    3796.659434892541,
+                    3842.3355877080667,
+                    3836.4046424010216
+                ],
+                [
+                    3878.73523126615,
+                    3848.638414102564,
+                    4006.110415220294,
+                    3859.963588688946,
+                    3875.598621935484
+                ],
+                [
+                    3952.4518039473683,
+                    3861.378888030888,
+                    3875.43216,
+                    3869.5143582474225,
+                    3856.224453145058
+                ],
+                [
+                    3917.597506527415,
+                    3946.4096373193165,
+                    3950.8982513157894,
+                    3942.069026246719,
+                    3963.879007926024
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.36",
+        "benchmark" : "st.orm.benchmarks.jimmer.JimmerBenchmark.joinWithMapping10",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 5,
+        "jvm" : "/usr/lib/jvm/temurin-21-jdk-amd64/bin/java",
+        "jvmArgs" : [
+            "-Dfile.encoding=UTF-8",
+            "-Djava.io.tmpdir=/home/runner/work/storm-benchmarks/storm-benchmarks/bench-jimmer/build/tmp/jmh",
+            "-Duser.country",
+            "-Duser.language=en",
+            "-Duser.variant",
+            "-Dbench.jdbc.url=jdbc:postgresql://127.0.0.1:32768/bench"
+        ],
+        "jdkVersion" : "21.0.13.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.13.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 687.4236362974906,
+            "scoreError" : 4.66598700857621,
+            "scoreConfidence" : [
+                682.7576492889144,
+                692.0896233060668
+            ],
+            "scorePercentiles" : {
+                "0.0" : 680.4351179138322,
+                "50.0" : 687.000616441493,
+                "90.0" : 691.7450403519865,
+                "95.0" : 706.8777377075262,
+                "99.0" : 713.2362369859758,
+                "99.9" : 713.2362369859758,
+                "99.99" : 713.2362369859758,
+                "99.999" : 713.2362369859758,
+                "99.9999" : 713.2362369859758,
+                "100.0" : 713.2362369859758
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    684.1497102143182,
+                    680.4351179138322,
+                    686.5039416609471,
+                    682.4182167386855,
+                    681.0883003405221
+                ],
+                [
+                    690.7382403314917,
+                    687.8498143053645,
+                    682.5653792083713,
+                    685.9693253315044,
+                    692.0412393911439
+                ],
+                [
+                    687.1440162583009,
+                    687.6247976626947,
+                    689.1790190629306,
+                    687.6287722273144,
+                    691.5475743258816
+                ],
+                [
+                    713.2362369859758,
+                    685.1335202100936,
+                    681.9385011363636,
+                    687.000616441493,
+                    686.8592413003663
+                ],
+                [
+                    689.4520981158088,
+                    685.272713404887,
+                    683.5464895216401,
+                    687.7841072656429,
+                    688.4839180816889
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.36",
+        "benchmark" : "st.orm.benchmarks.jimmer.JimmerBenchmark.joinWithMapping100",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 5,
+        "jvm" : "/usr/lib/jvm/temurin-21-jdk-amd64/bin/java",
+        "jvmArgs" : [
+            "-Dfile.encoding=UTF-8",
+            "-Djava.io.tmpdir=/home/runner/work/storm-benchmarks/storm-benchmarks/bench-jimmer/build/tmp/jmh",
+            "-Duser.country",
+            "-Duser.language=en",
+            "-Duser.variant",
+            "-Dbench.jdbc.url=jdbc:postgresql://127.0.0.1:32768/bench"
+        ],
+        "jdkVersion" : "21.0.13.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.13.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 832.0943476600505,
+            "scoreError" : 5.739183791832299,
+            "scoreConfidence" : [
+                826.3551638682183,
+                837.8335314518828
+            ],
+            "scorePercentiles" : {
+                "0.0" : 822.4165268640351,
+                "50.0" : 831.3661557218066,
+                "90.0" : 841.425859115759,
+                "95.0" : 850.6239712787518,
+                "99.0" : 854.3366933371299,
+                "99.9" : 854.3366933371299,
+                "99.99" : 854.3366933371299,
+                "99.999" : 854.3366933371299,
+                "99.9999" : 854.3366933371299,
+                "100.0" : 854.3366933371299
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    841.069129764574,
+                    828.7640566141949,
+                    854.3366933371299,
+                    824.3769447802198,
+                    824.9903841077811
+                ],
+                [
+                    832.1947301719357,
+                    827.5505170987313,
+                    825.7044636763897,
+                    826.2758694574497,
+                    825.6300363236104
+                ],
+                [
+                    837.4628766396875,
+                    829.767486449115,
+                    831.3661557218066,
+                    832.7406697196781,
+                    841.9609531425365
+                ],
+                [
+                    835.588557349666,
+                    833.6800819444444,
+                    840.8631692825112,
+                    838.8856234636871,
+                    836.7630147796988
+                ],
+                [
+                    836.3418899108138,
+                    822.4165268640351,
+                    825.0570720373935,
+                    824.4731272327563,
+                    824.09866163142
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.36",
+        "benchmark" : "st.orm.benchmarks.jimmer.JimmerBenchmark.joinWithMapping1000",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 5,
+        "jvm" : "/usr/lib/jvm/temurin-21-jdk-amd64/bin/java",
+        "jvmArgs" : [
+            "-Dfile.encoding=UTF-8",
+            "-Djava.io.tmpdir=/home/runner/work/storm-benchmarks/storm-benchmarks/bench-jimmer/build/tmp/jmh",
+            "-Duser.country",
+            "-Duser.language=en",
+            "-Duser.variant",
+            "-Dbench.jdbc.url=jdbc:postgresql://127.0.0.1:32768/bench"
+        ],
+        "jdkVersion" : "21.0.13.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.13.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 2898.817196536391,
+            "scoreError" : 40.97956076481571,
+            "scoreConfidence" : [
+                2857.837635771575,
+                2939.7967573012065
+            ],
+            "scorePercentiles" : {
+                "0.0" : 2791.7568986046513,
+                "50.0" : 2897.5109382239384,
+                "90.0" : 2966.607866837987,
+                "95.0" : 3038.5683676654357,
+                "99.0" : 3062.512306122449,
+                "99.9" : 3062.512306122449,
+                "99.99" : 3062.512306122449,
+                "99.999" : 3062.512306122449,
+                "99.9999" : 3062.512306122449,
+                "100.0" : 3062.512306122449
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    2915.9152912621357,
+                    2884.962735576923,
+                    2902.4711460348162,
+                    2906.7155982575023,
+                    2852.460922053232
+                ],
+                [
+                    2904.744560503388,
+                    2896.0678185328184,
+                    2874.956656130268,
+                    2879.046827420901,
+                    2825.070746942615
+                ],
+                [
+                    2951.7188456243853,
+                    2982.6991779324057,
+                    2847.8321280834916,
+                    2882.3474707012488,
+                    2791.7568986046513
+                ],
+                [
+                    2955.8803261083744,
+                    2916.2064237123423,
+                    2941.1022282076397,
+                    2890.501445086705,
+                    2857.36874
+                ],
+                [
+                    2907.8383071705425,
+                    2897.5109382239384,
+                    2910.037022286822,
+                    3062.512306122449,
+                    2832.7053528301885
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.36",
+        "benchmark" : "st.orm.benchmarks.jimmer.JimmerBenchmark.keyset",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 5,
+        "jvm" : "/usr/lib/jvm/temurin-21-jdk-amd64/bin/java",
+        "jvmArgs" : [
+            "-Dfile.encoding=UTF-8",
+            "-Djava.io.tmpdir=/home/runner/work/storm-benchmarks/storm-benchmarks/bench-jimmer/build/tmp/jmh",
+            "-Duser.country",
+            "-Duser.language=en",
+            "-Duser.variant",
+            "-Dbench.jdbc.url=jdbc:postgresql://127.0.0.1:32768/bench"
+        ],
+        "jdkVersion" : "21.0.13.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.13.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 861.9143765078741,
+            "scoreError" : 3.8632161394466804,
+            "scoreConfidence" : [
+                858.0511603684274,
+                865.7775926473207
+            ],
+            "scorePercentiles" : {
+                "0.0" : 851.1604595744681,
+                "50.0" : 861.7183575531304,
+                "90.0" : 869.031887596489,
+                "95.0" : 869.980443367545,
+                "99.0" : 870.1490768561484,
+                "99.9" : 870.1490768561484,
+                "99.99" : 870.1490768561484,
+                "99.999" : 870.1490768561484,
+                "99.9999" : 870.1490768561484,
+                "100.0" : 870.1490768561484
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    860.5010797018349,
+                    854.1316840307429,
+                    856.3760656392694,
+                    857.8106998284734,
+                    861.0925208034433
+                ],
+                [
+                    870.1490768561484,
+                    868.0308544981198,
+                    864.6037711815562,
+                    868.6618358425014,
+                    865.5500213441015
+                ],
+                [
+                    863.0700733390854,
+                    856.3848111808329,
+                    857.4558362389254,
+                    851.1604595744681,
+                    857.7146472269868
+                ],
+                [
+                    869.5869652274703,
+                    867.9553563783627,
+                    862.4925901121012,
+                    861.7183575531304,
+                    868.4558457308249
+                ],
+                [
+                    861.438588860178,
+                    859.1708021757802,
+                    857.4227402857143,
+                    863.2840762370541,
+                    863.640652849741
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.36",
+        "benchmark" : "st.orm.benchmarks.jimmer.JimmerBenchmark.multiStatement",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 5,
+        "jvm" : "/usr/lib/jvm/temurin-21-jdk-amd64/bin/java",
+        "jvmArgs" : [
+            "-Dfile.encoding=UTF-8",
+            "-Djava.io.tmpdir=/home/runner/work/storm-benchmarks/storm-benchmarks/bench-jimmer/build/tmp/jmh",
+            "-Duser.country",
+            "-Duser.language=en",
+            "-Duser.variant",
+            "-Dbench.jdbc.url=jdbc:postgresql://127.0.0.1:32768/bench"
+        ],
+        "jdkVersion" : "21.0.13.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.13.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 649.473189964395,
+            "scoreError" : 8.120129243767781,
+            "scoreConfidence" : [
+                641.3530607206272,
+                657.5933192081628
+            ],
+            "scorePercentiles" : {
+                "0.0" : 639.721631130064,
+                "50.0" : 646.9789208710652,
+                "90.0" : 664.4714559379505,
+                "95.0" : 685.1845286949952,
+                "99.0" : 687.6587309190924,
+                "99.9" : 687.6587309190924,
+                "99.99" : 687.6587309190924,
+                "99.999" : 687.6587309190924,
+                "99.9999" : 687.6587309190924,
+                "100.0" : 687.6587309190924
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    639.721631130064,
+                    641.4509228302693,
+                    643.288502787307,
+                    646.0369093649085,
+                    640.9657047639394
+                ],
+                [
+                    648.5233490382537,
+                    687.6587309190924,
+                    646.7167181034483,
+                    643.4316139824148,
+                    646.1208748923342
+                ],
+                [
+                    649.8618936538878,
+                    644.9748966036113,
+                    642.9058116563102,
+                    648.3470520743301,
+                    645.777157339647
+                ],
+                [
+                    646.9789208710652,
+                    648.3892290406224,
+                    649.2079134573778,
+                    679.4113901721015,
+                    654.5114997818499
+                ],
+                [
+                    649.0933240320138,
+                    647.6352495143535,
+                    649.1298533102553,
+                    650.6003883347788,
+                    646.0902114556417
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.36",
+        "benchmark" : "st.orm.benchmarks.jimmer.JimmerBenchmark.objectGraph",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 5,
+        "jvm" : "/usr/lib/jvm/temurin-21-jdk-amd64/bin/java",
+        "jvmArgs" : [
+            "-Dfile.encoding=UTF-8",
+            "-Djava.io.tmpdir=/home/runner/work/storm-benchmarks/storm-benchmarks/bench-jimmer/build/tmp/jmh",
+            "-Duser.country",
+            "-Duser.language=en",
+            "-Duser.variant",
+            "-Dbench.jdbc.url=jdbc:postgresql://127.0.0.1:32768/bench"
+        ],
+        "jdkVersion" : "21.0.13.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.13.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 1537.7579664666293,
+            "scoreError" : 17.492986300977577,
+            "scoreConfidence" : [
+                1520.2649801656517,
+                1555.250952767607
+            ],
+            "scorePercentiles" : {
+                "0.0" : 1506.4347891566265,
+                "50.0" : 1531.1864096938775,
+                "90.0" : 1574.8938764377824,
+                "95.0" : 1581.1300761228797,
+                "99.0" : 1582.1310748550343,
+                "99.9" : 1582.1310748550343,
+                "99.99" : 1582.1310748550343,
+                "99.999" : 1582.1310748550343,
+                "99.9999" : 1582.1310748550343,
+                "100.0" : 1582.1310748550343
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    1582.1310748550343,
+                    1567.4277028720626,
+                    1563.7221162063574,
+                    1539.0443133333333,
+                    1537.756269092773
+                ],
+                [
+                    1567.1080328638498,
+                    1578.7944124145188,
+                    1512.2278427419355,
+                    1506.4347891566265,
+                    1507.2876398794576
+                ],
+                [
+                    1554.7964922279793,
+                    1543.6913724279837,
+                    1523.0997248730964,
+                    1519.833141700405,
+                    1522.3669543378996
+                ],
+                [
+                    1546.9390103092783,
+                    1527.3499374045803,
+                    1527.5294631043257,
+                    1523.4827335025382,
+                    1516.8116670035372
+                ],
+                [
+                    1572.293519119958,
+                    1544.7297148739062,
+                    1513.6255572365103,
+                    1514.2792704339051,
+                    1531.1864096938775
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.36",
+        "benchmark" : "st.orm.benchmarks.jimmer.JimmerBenchmark.projection",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 5,
+        "jvm" : "/usr/lib/jvm/temurin-21-jdk-amd64/bin/java",
+        "jvmArgs" : [
+            "-Dfile.encoding=UTF-8",
+            "-Djava.io.tmpdir=/home/runner/work/storm-benchmarks/storm-benchmarks/bench-jimmer/build/tmp/jmh",
+            "-Duser.country",
+            "-Duser.language=en",
+            "-Duser.variant",
+            "-Dbench.jdbc.url=jdbc:postgresql://127.0.0.1:32768/bench"
+        ],
+        "jdkVersion" : "21.0.13.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.13.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 981.5474179381944,
+            "scoreError" : 11.114756049619107,
+            "scoreConfidence" : [
+                970.4326618885752,
+                992.6621739878135
+            ],
+            "scorePercentiles" : {
+                "0.0" : 963.3275447833066,
+                "50.0" : 975.2569307767305,
+                "90.0" : 1006.6899999399327,
+                "95.0" : 1007.6313388823936,
+                "99.0" : 1007.911747396708,
+                "99.9" : 1007.911747396708,
+                "99.99" : 1007.911747396708,
+                "99.999" : 1007.911747396708,
+                "99.9999" : 1007.911747396708,
+                "100.0" : 1007.911747396708
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    1007.911747396708,
+                    1006.9770523489933,
+                    1006.4986316672257,
+                    982.7205360183366,
+                    989.7378466358839
+                ],
+                [
+                    998.1883998669329,
+                    970.2039579696088,
+                    974.9711825860949,
+                    978.9286796084829,
+                    973.6843426346528
+                ],
+                [
+                    980.3323355112708,
+                    970.4231545924968,
+                    963.3275447833066,
+                    965.5321399613899,
+                    1003.2578264794383
+                ],
+                [
+                    1003.6242347826087,
+                    975.2569307767305,
+                    970.5619443725744,
+                    975.4753663849154,
+                    969.6181825525041
+                ],
+                [
+                    992.7327528944757,
+                    974.6648087041248,
+                    968.1558893191352,
+                    967.649539503386,
+                    968.2504211035819
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.36",
+        "benchmark" : "st.orm.benchmarks.jimmer.JimmerBenchmark.singleRowById",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 5,
+        "jvm" : "/usr/lib/jvm/temurin-21-jdk-amd64/bin/java",
+        "jvmArgs" : [
+            "-Dfile.encoding=UTF-8",
+            "-Djava.io.tmpdir=/home/runner/work/storm-benchmarks/storm-benchmarks/bench-jimmer/build/tmp/jmh",
+            "-Duser.country",
+            "-Duser.language=en",
+            "-Duser.variant",
+            "-Dbench.jdbc.url=jdbc:postgresql://127.0.0.1:32768/bench"
+        ],
+        "jdkVersion" : "21.0.13.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.13.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 186.47960096950527,
+            "scoreError" : 2.2366204195015844,
+            "scoreConfidence" : [
+                184.2429805500037,
+                188.71622138900685
+            ],
+            "scorePercentiles" : {
+                "0.0" : 183.07371962901945,
+                "50.0" : 186.24303172139798,
+                "90.0" : 190.94301743852066,
+                "95.0" : 195.28398793667066,
+                "99.0" : 195.31043076622615,
+                "99.9" : 195.31043076622615,
+                "99.99" : 195.31043076622615,
+                "99.999" : 195.31043076622615,
+                "99.9999" : 195.31043076622615,
+                "100.0" : 195.31043076622615
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    186.7589860566449,
+                    186.24303172139798,
+                    184.50490929217145,
+                    185.47312239599432,
+                    184.77368111836432
+                ],
+                [
+                    187.84518851740546,
+                    186.26619016576643,
+                    186.76760850348606,
+                    187.2731128518819,
+                    186.30756805762545
+                ],
+                [
+                    195.22228800104114,
+                    184.25591039734692,
+                    185.1396293736501,
+                    183.31147791287347,
+                    183.3694581958196
+                ],
+                [
+                    184.4233728792722,
+                    184.96231582516492,
+                    187.31069613535618,
+                    183.07371962901945,
+                    185.7295188188684
+                ],
+                [
+                    187.0823357236391,
+                    188.09017039684034,
+                    195.31043076622615,
+                    186.11075758327647,
+                    186.3845439184992
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.36",
+        "benchmark" : "st.orm.benchmarks.jimmer.JimmerBenchmark.updateById",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 5,
+        "jvm" : "/usr/lib/jvm/temurin-21-jdk-amd64/bin/java",
+        "jvmArgs" : [
+            "-Dfile.encoding=UTF-8",
+            "-Djava.io.tmpdir=/home/runner/work/storm-benchmarks/storm-benchmarks/bench-jimmer/build/tmp/jmh",
+            "-Duser.country",
+            "-Duser.language=en",
+            "-Duser.variant",
+            "-Dbench.jdbc.url=jdbc:postgresql://127.0.0.1:32768/bench"
+        ],
+        "jdkVersion" : "21.0.13.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.13.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "3 s",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 548.794200735429,
+            "scoreError" : 1.711545425497342,
+            "scoreConfidence" : [
+                547.0826553099316,
+                550.5057461609263
+            ],
+            "scorePercentiles" : {
+                "0.0" : 544.5243667876588,
+                "50.0" : 548.5888462241726,
+                "90.0" : 551.5594584690591,
+                "95.0" : 555.0468787325411,
+                "99.0" : 556.2794297367445,
+                "99.9" : 556.2794297367445,
+                "99.99" : 556.2794297367445,
+                "99.999" : 556.2794297367445,
+                "99.9999" : 556.2794297367445,
+                "100.0" : 556.2794297367445
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    549.3517771878433,
+                    547.2227100127667,
+                    548.1496772013153,
+                    546.7957016584654,
+                    548.5888462241726
+                ],
+                [
+                    547.9415673849525,
+                    549.4402609412195,
+                    548.3902847742643,
+                    550.1904920227398,
+                    556.2794297367445
+                ],
+                [
+                    550.1215823248991,
+                    544.5243667876588,
+                    552.1709263894,
+                    545.7222866496908,
+                    547.9792364864865
+                ],
+                [
+                    548.783119078105,
+                    547.3441466618023,
+                    547.0198204193255,
+                    547.0721803099362,
+                    548.9096362971094
+                ],
+                [
+                    548.7413233357718,
+                    548.1104749725978,
+                    551.1518131888317,
+                    550.4044892680242,
+                    549.4488690715987
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    }
+]
+
+
