@@ -102,7 +102,7 @@ the literal scroll limit, the write-set dependency ordering) are defaults, not s
 
 ## Environment
 
-- **Harness**: JMH 1.37. `Mode.AverageTime` in microseconds, 5 forks, 5 warmup iterations
+- **Harness**: JMH 1.36. `Mode.AverageTime` in microseconds, 5 forks, 5 warmup iterations
   of 2 s, 5 measurement iterations of 3 s, single thread. The `--quick` profile (1 fork,
   2 x 1 s warmup, 3 x 1 s measurement) exists for smoke testing only; quick numbers are not
   publishable. Two further profiles: `--sample` switches to `Mode.SampleTime` and reports
@@ -367,9 +367,10 @@ collection, scheduling or JIT profile, and it does not reward implementations wh
 more, the way an optimistic fastest-fork estimator would. Under the table-state discipline
 (per-trial `VACUUM ANALYZE`, pinned planner statistics) fork means agree closely, so the median
 and the fastest fork tell the same story: on the published run, switching between the two moves
-no leading-group membership in any workload. The rule is applied to every implementation and
-every workload identically, and the raw per-fork data is published alongside each table, so any
-other estimator can be recomputed from the same artifacts.
+one leading-group membership across the twelve workloads, Hibernate on the update, which is 3.3%
+behind the fastest framework by the median and 2.9% by the fastest fork. The rule is applied to
+every implementation and every workload identically, and the raw per-fork data is published
+alongside each table, so any other estimator can be recomputed from the same artifacts.
 
 ## Measured precision
 
@@ -380,7 +381,7 @@ no figure is quoted from it.
 
 Individual scores move by about 1% between the two runs (median absolute change per library 0.6%
 to 1.5%, worst case 6.5%). That is enough to reorder a close group: counting outright wins, Storm
-takes eight of twelve workloads on the published run and six on the repeat, with the winner
+takes eight of twelve workloads on the 2026-09-03 run and six on the repeat, with the winner
 changing on the projection, the update and the create-then-amend. Nothing changed but the run.
 Those three workloads are decided inside 1.3%, so the ordering there records which way the noise
 fell.
