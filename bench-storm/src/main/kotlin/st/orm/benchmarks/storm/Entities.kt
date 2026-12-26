@@ -6,6 +6,8 @@ import st.orm.UpdateMode
 import st.orm.Entity
 import st.orm.FK
 import st.orm.PK
+import st.orm.Projection
+import st.orm.ProjectionOf
 import st.orm.Ref
 import java.time.LocalDate
 
@@ -60,4 +62,22 @@ data class Visit(
 
 data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
 
-data class OwnerWithPets(val owner: Owner, val pets: List<Pet>)
+/** The read shape of the object graph: an owner with its city and its pets. */
+@ProjectionOf(Owner::class)
+data class OwnerWithPets(
+    @PK val id: Long,
+    val firstName: String,
+    val lastName: String,
+    val address: String,
+    val telephone: String,
+    @FK val city: City,
+    val pets: List<PetView>,
+) : Projection<Long>
+
+@ProjectionOf(Pet::class)
+data class PetView(
+    @PK val id: Long,
+    val name: String,
+    val birthDate: LocalDate,
+    @FK val type: Ref<PetType>,
+) : Projection<Long>

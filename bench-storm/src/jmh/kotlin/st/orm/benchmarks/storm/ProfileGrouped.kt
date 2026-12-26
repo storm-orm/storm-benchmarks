@@ -5,7 +5,7 @@ import st.orm.benchmarks.common.Dataset
 import st.orm.template.ORMTemplate
 import st.orm.template.eq
 
-/** Splits the objectGraph cost: plain list, ordered list, and grouped terminal over the same query. */
+/** Compares the ways to read owners with their pets: the pets as a list, ordered and grouped, and the projection of objectGraph. */
 fun main() {
     val orm = ORMTemplate.of(BenchDatabase.dataSource())
     val pets = orm.entity(Pet::class)
@@ -37,11 +37,9 @@ fun main() {
             .orderBy(Pet_.owner)
             .resultGroupedBy(Pet_.owner)
     }
-    measure("full objectGraph (grouped + map)", iterations) { i ->
-        pets.select()
-            .where(Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong())
-            .orderBy(Pet_.owner)
-            .resultGroupedBy(Pet_.owner)
-            .map { (owner, ownerPets) -> OwnerWithPets(owner, ownerPets) }
+    measure("objectGraph (projection with a list)", iterations) { i ->
+        orm.projection(OwnerWithPets::class).select(OwnerWithPets_.city.id eq (i % Dataset.CITIES + 1).toLong())
+            .orderBy(OwnerWithPets_.id)
+            .resultList
     }
 }

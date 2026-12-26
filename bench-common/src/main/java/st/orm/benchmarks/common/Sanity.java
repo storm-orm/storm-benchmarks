@@ -17,7 +17,7 @@ public final class Sanity {
         require(joined100.size() == 100, "joinWithMapping100 returned " + joined100.size() + " rows, expected 100");
         require(joined1000.size() == 1000, "joinWithMapping1000 returned " + joined1000.size() + " rows, expected 1000");
         require(projected.size() == Dataset.PETS_PER_CITY,
-                "projection returned " + projected.size() + " rows, expected " + Dataset.PETS_PER_CITY);
+                "selectedColumns returned " + projected.size() + " rows, expected " + Dataset.PETS_PER_CITY);
         require(inserted.size() == Dataset.BATCH_SIZE,
                 "batchInsert returned " + inserted.size() + " ids, expected " + Dataset.BATCH_SIZE);
         require(updated != null, "updateById returned no result");

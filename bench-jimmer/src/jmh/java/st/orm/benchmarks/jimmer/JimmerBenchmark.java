@@ -69,7 +69,7 @@ public class JimmerBenchmark {
                 .setConstraintViolationTranslatable(false)
                 .build();
         params = new Params();
-        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), projection(),
+        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
                 batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
         BenchDatabase.resetInsertedRows(dataSource);
         BenchDatabase.vacuumAnalyze(dataSource);
@@ -130,11 +130,11 @@ public class JimmerBenchmark {
     }
 
     @Benchmark
-    public List<Tuple3<String, String, String>> projection() {
-        return projection(params.nextCityId());
+    public List<Tuple3<String, String, String>> selectedColumns() {
+        return selectedColumns(params.nextCityId());
     }
 
-    List<Tuple3<String, String, String>> projection(long cityId) {
+    List<Tuple3<String, String, String>> selectedColumns(long cityId) {
         PetTable table = PetTable.$;
         return sqlClient.createQuery(table)
                 .where(table.owner().city().id().eq(cityId))

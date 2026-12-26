@@ -25,7 +25,7 @@ LIBRARY_NAMES = {
 WORKLOAD_ORDER = [
     "baseline",
     "singleRowById",
-    "projection",
+    "selectedColumns",
     "keyset",
     "dynamic",
     "joinWithMapping10",

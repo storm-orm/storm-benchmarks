@@ -74,7 +74,7 @@ open class KtormBenchmark {
         params = Params()
         Sanity.verify(
             singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(),
-            projection(), batchInsert(), updateById(), objectGraph(),
+            selectedColumns(), batchInsert(), updateById(), objectGraph(),
             keyset(), dynamic(), multiStatement(), graphInsert(),
         )
         BenchDatabase.resetInsertedRows(dataSource)
@@ -119,9 +119,9 @@ open class KtormBenchmark {
     }
 
     @Benchmark
-    fun projection(): List<PetRow> = projection(params.nextCityId())
+    fun selectedColumns(): List<PetRow> = selectedColumns(params.nextCityId())
 
-    fun projection(cityId: Long) = database.from(Pets)
+    fun selectedColumns(cityId: Long) = database.from(Pets)
         .innerJoin(Owners, on = Pets.ownerId eq Owners.id)
         .innerJoin(Cities, on = Owners.cityId eq Cities.id)
         .select(Pets.name, Owners.lastName, Cities.name)

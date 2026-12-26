@@ -51,7 +51,7 @@ class JdbcQueries(private val dataSource: DataSource) {
         }
     }
 
-    fun projection(cityId: Long) = dataSource.connection.use { connection ->
+    fun selectedColumns(cityId: Long) = dataSource.connection.use { connection ->
         connection.prepareStatement(
             """
             SELECT p.name, o.last_name, c.name
@@ -112,44 +112,55 @@ class JdbcQueries(private val dataSource: DataSource) {
     }
 
     fun objectGraph(cityId: Long) = dataSource.connection.use { connection ->
+        val owners = LinkedHashMap<Long, OwnerWithPets>()
         connection.prepareStatement(
             """
             SELECT o.id, o.first_name, o.last_name, o.address, o.telephone,
-                   c.id, c.name,
-                   p.id, p.name, p.birth_date, p.type_id
+                   c.id, c.name
             FROM owner o
             JOIN city c ON o.city_id = c.id
-            JOIN pet p ON p.owner_id = o.id
             WHERE o.city_id = ?
             ORDER BY o.id
             """.trimIndent(),
         ).use { statement ->
             statement.setLong(1, cityId)
             statement.executeQuery().use { resultSet ->
-                val owners = LinkedHashMap<Long, OwnerWithPets>()
                 while (resultSet.next()) {
-                    val graph = owners.getOrPut(resultSet.getLong(1)) {
-                        val owner = Owner(
-                            resultSet.getLong(1),
-                            resultSet.getString(2),
-                            resultSet.getString(3),
-                            resultSet.getString(4),
-                            resultSet.getString(5),
-                            City(resultSet.getLong(6), resultSet.getString(7)),
-                        )
-                        OwnerWithPets(owner, mutableListOf())
-                    }
+                    val owner = Owner(
+                        resultSet.getLong(1),
+                        resultSet.getString(2),
+                        resultSet.getString(3),
+                        resultSet.getString(4),
+                        resultSet.getString(5),
+                        City(resultSet.getLong(6), resultSet.getString(7)),
+                    )
+                    owners[owner.id] = OwnerWithPets(owner, mutableListOf())
+                }
+            }
+        }
+        connection.prepareStatement(
+            """
+            SELECT id, name, birth_date, type_id, owner_id
+            FROM pet
+            WHERE owner_id = ANY (?)
+            ORDER BY id
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setArray(1, connection.createArrayOf("bigint", owners.keys.toTypedArray()))
+            statement.executeQuery().use { resultSet ->
+                while (resultSet.next()) {
+                    val graph = owners.getValue(resultSet.getLong(5))
                     graph.pets.add(Pet(
-                        resultSet.getLong(8),
-                        resultSet.getString(9),
-                        resultSet.getObject(10, LocalDate::class.java),
-                        resultSet.getLong(11),
+                        resultSet.getLong(1),
+                        resultSet.getString(2),
+                        resultSet.getObject(3, LocalDate::class.java),
+                        resultSet.getLong(4),
                         graph.owner,
                     ))
                 }
-                owners.values.toList()
             }
         }
+        owners.values.toList()
     }
 
     fun updateById(id: Long) = inTransaction { connection ->

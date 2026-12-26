@@ -40,7 +40,7 @@ class JooqQueries(private val ctx: DSLContext) {
         .where(PET.ID.gt(base).and(PET.ID.le(base + rows)))
         .fetch(mapping(::Pet))
 
-    fun projection(cityId: Long) = ctx.select(PET.NAME, OWNER.LAST_NAME, CITY.NAME)
+    fun selectedColumns(cityId: Long) = ctx.select(PET.NAME, OWNER.LAST_NAME, CITY.NAME)
         .from(PET)
         .join(OWNER).on(PET.OWNER_ID.eq(OWNER.ID))
         .join(CITY).on(OWNER.CITY_ID.eq(CITY.ID))

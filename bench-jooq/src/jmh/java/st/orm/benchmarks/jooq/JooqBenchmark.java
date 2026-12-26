@@ -65,7 +65,7 @@ public class JooqBenchmark {
         dataSource = BenchDatabase.dataSource();
         ctx = DSL.using(dataSource, SQLDialect.POSTGRES);
         params = new Params();
-        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), projection(),
+        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
                 batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
         BenchDatabase.resetInsertedRows(dataSource);
         BenchDatabase.vacuumAnalyze(dataSource);
@@ -131,11 +131,11 @@ public class JooqBenchmark {
     }
 
     @Benchmark
-    public List<PetRow> projection() {
-        return projection(params.nextCityId());
+    public List<PetRow> selectedColumns() {
+        return selectedColumns(params.nextCityId());
     }
 
-    List<PetRow> projection(long cityId) {
+    List<PetRow> selectedColumns(long cityId) {
         return ctx.select(PET.NAME, OWNER.LAST_NAME, CITY.NAME)
                 .from(PET)
                 .join(OWNER).on(PET.OWNER_ID.eq(OWNER.ID))

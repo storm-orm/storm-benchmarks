@@ -7,7 +7,8 @@ pool for every library.
 
 The plain-JDBC column is a hand-written baseline that uses the same technique as the fastest
 ORM on each workload, so a library's score minus the baseline reads as its overhead rather than
-a difference in approach.
+a difference in approach. The exception is jOOQ's `MULTISET` on `objectGraph`, which returns the
+children as JSON: the baseline keeps to plain queries there, and reads the children with a second one.
 
 See [METHODOLOGY.md](METHODOLOGY.md) for what is measured, the fairness rules, and how to
 interpret results.
@@ -18,7 +19,7 @@ interpret results.
 |---|---|
 | `singleRowById` | One row by primary key, foreign key left as a reference |
 | `joinWithMapping10/100/1000` | 10, 100, or 1000 rows over a 3-table join, object graph materialized |
-| `projection` | Same join, 3 columns into a flat row type |
+| `selectedColumns` | Same join, 3 columns into a flat row type |
 | `batchInsert` | 100 rows in a transaction, generated keys returned |
 | `updateById` | One row read by primary key, one column changed and persisted atomically |
 | `objectGraph` | 50 parents with their child collections (N+1-prone shape) |

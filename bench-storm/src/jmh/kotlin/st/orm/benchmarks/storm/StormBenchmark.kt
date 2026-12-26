@@ -20,6 +20,7 @@ import st.orm.benchmarks.common.Sanity
 import st.orm.Ref
 import st.orm.Scrollable
 import st.orm.repository.EntityRepository
+import st.orm.repository.ProjectionRepository
 import st.orm.template.ORMTemplate
 import st.orm.template.and
 import st.orm.template.eq
@@ -33,7 +34,7 @@ import javax.sql.DataSource
 
 /**
  * Storm using its idiomatic Kotlin API: repositories, the metamodel select
- * DSL, SQL templates for the projection, and the ambient transaction API.
+ * DSL, SQL templates for the selected columns, a projection for the object graph, and the ambient transaction API.
  * Entity graphs (pet with owner and city) load in a single auto-joined query.
  */
 @BenchmarkMode(Mode.AverageTime)
@@ -50,6 +51,7 @@ open class StormBenchmark {
     lateinit var visits: EntityRepository<Visit, Long>
     lateinit var pets: EntityRepository<Pet, Long>
     lateinit var owners: EntityRepository<OwnerCityRef, Long>
+    lateinit var ownersWithPets: ProjectionRepository<OwnerWithPets, Long>
     lateinit var params: Params
 
     @Setup(Level.Trial)
@@ -59,9 +61,10 @@ open class StormBenchmark {
         visits = orm.entity(Visit::class)
         pets = orm.entity(Pet::class)
         owners = orm.entity(OwnerCityRef::class)
+        ownersWithPets = orm.projection(OwnerWithPets::class)
         params = Params()
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(),
-            projection(), batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(),
+            selectedColumns(), batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(),
             graphInsert())
         BenchDatabase.resetInsertedRows(dataSource)
         BenchDatabase.vacuumAnalyze(dataSource)
@@ -98,9 +101,9 @@ open class StormBenchmark {
     }
 
     @Benchmark
-    fun projection(): List<PetRow> = projection(params.nextCityId())
+    fun selectedColumns(): List<PetRow> = selectedColumns(params.nextCityId())
 
-    fun projection(cityId: Long) =
+    fun selectedColumns(cityId: Long) =
         pets.select(PetRow::class) { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
             .where(Pet_.owner.city.id eq cityId)
             .resultList
@@ -124,10 +127,9 @@ open class StormBenchmark {
     @Benchmark
     fun objectGraph(): List<OwnerWithPets> = objectGraph(params.nextCityId())
 
-    fun objectGraph(cityId: Long) = pets.select(Pet_.owner.city.id eq cityId)
-        .orderBy(Pet_.owner)
-        .resultGroupedBy(Pet_.owner)
-        .map { (owner, ownerPets) -> OwnerWithPets(owner, ownerPets) }
+    fun objectGraph(cityId: Long) = ownersWithPets.select(OwnerWithPets_.city.id eq cityId)
+        .orderBy(OwnerWithPets_.id)
+        .resultList
 
     @Benchmark
     fun keyset(): List<Pet> = keyset(params.nextKeysetCursor())

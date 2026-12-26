@@ -57,7 +57,7 @@ public class JdbcBenchmark {
     public void setUp() throws SQLException {
         dataSource = BenchDatabase.dataSource();
         params = new Params();
-        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), projection(),
+        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
                 batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
         BenchDatabase.resetInsertedRows(dataSource);
         BenchDatabase.vacuumAnalyze(dataSource);
@@ -189,11 +189,11 @@ public class JdbcBenchmark {
     }
 
     @Benchmark
-    public List<PetRow> projection() throws SQLException {
-        return projection(params.nextCityId());
+    public List<PetRow> selectedColumns() throws SQLException {
+        return selectedColumns(params.nextCityId());
     }
 
-    List<PetRow> projection(long cityId) throws SQLException {
+    List<PetRow> selectedColumns(long cityId) throws SQLException {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      SELECT p.name, o.last_name, c.name
@@ -246,45 +246,48 @@ public class JdbcBenchmark {
     }
 
     List<OwnerWithPets> objectGraph(long cityId) throws SQLException {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement("""
-                     SELECT o.id, o.first_name, o.last_name, o.address, o.telephone,
-                            c.id, c.name,
-                            p.id, p.name, p.birth_date, p.type_id
-                     FROM owner o
-                     JOIN city c ON o.city_id = c.id
-                     JOIN pet p ON p.owner_id = o.id
-                     WHERE o.city_id = ?
-                     ORDER BY o.id""")) {
-            statement.setLong(1, cityId);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                Map<Long, Owner> owners = new LinkedHashMap<>();
-                Map<Long, List<Pet>> pets = new LinkedHashMap<>();
-                while (resultSet.next()) {
-                    long ownerId = resultSet.getLong(1);
-                    Owner owner = owners.get(ownerId);
-                    if (owner == null) {
-                        owner = new Owner(
-                                ownerId,
+        try (Connection connection = dataSource.getConnection()) {
+            Map<Long, OwnerWithPets> owners = new LinkedHashMap<>();
+            try (PreparedStatement statement = connection.prepareStatement("""
+                    SELECT o.id, o.first_name, o.last_name, o.address, o.telephone,
+                           c.id, c.name
+                    FROM owner o
+                    JOIN city c ON o.city_id = c.id
+                    WHERE o.city_id = ?
+                    ORDER BY o.id""")) {
+                statement.setLong(1, cityId);
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    while (resultSet.next()) {
+                        Owner owner = new Owner(
+                                resultSet.getLong(1),
                                 resultSet.getString(2),
                                 resultSet.getString(3),
                                 resultSet.getString(4),
                                 resultSet.getString(5),
                                 new City(resultSet.getLong(6), resultSet.getString(7)));
-                        owners.put(ownerId, owner);
-                        pets.put(ownerId, new ArrayList<>());
+                        owners.put(owner.id(), new OwnerWithPets(owner, new ArrayList<>()));
                     }
-                    pets.get(ownerId).add(new Pet(
-                            resultSet.getLong(8),
-                            resultSet.getString(9),
-                            resultSet.getObject(10, LocalDate.class),
-                            resultSet.getLong(11),
-                            owner));
                 }
-                List<OwnerWithPets> result = new ArrayList<>(owners.size());
-                owners.forEach((id, owner) -> result.add(new OwnerWithPets(owner, pets.get(id))));
-                return result;
             }
+            try (PreparedStatement statement = connection.prepareStatement("""
+                    SELECT id, name, birth_date, type_id, owner_id
+                    FROM pet
+                    WHERE owner_id = ANY (?)
+                    ORDER BY id""")) {
+                statement.setArray(1, connection.createArrayOf("bigint", owners.keySet().toArray()));
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    while (resultSet.next()) {
+                        OwnerWithPets graph = owners.get(resultSet.getLong(5));
+                        graph.pets().add(new Pet(
+                                resultSet.getLong(1),
+                                resultSet.getString(2),
+                                resultSet.getObject(3, LocalDate.class),
+                                resultSet.getLong(4),
+                                graph.owner()));
+                    }
+                }
+            }
+            return new ArrayList<>(owners.values());
         }
     }
 

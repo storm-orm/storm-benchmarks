@@ -84,7 +84,7 @@ fun main() {
         pets.select().where(Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong()).resultList
     }
 
-    println("== projection (100 rows, selectFrom template) ==")
+    println("== selectedColumns (100 rows, selectFrom template) ==")
     measure("storm: build only (SQL generation)", iterations) { i ->
         orm.selectFrom<Pet, PetRow> { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }.where(Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong()).build()
     }

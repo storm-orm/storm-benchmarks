@@ -25,12 +25,12 @@ are not transferable to other workloads; they compare libraries under identical 
 | jOOQ | Java | Generated classes, type-safe DSL |
 | Exposed | Kotlin | SQL DSL mapped to data classes |
 | Exposed DAO | Kotlin | DAO entities (entity cache, lazy references, `with(...)` eager loading) |
-| Ktorm | Kotlin | Entity sequence API with reference bindings, SQL DSL for projections |
+| Ktorm | Kotlin | Entity sequence API with reference bindings, SQL DSL for selected columns |
 | Jimmer | Java | Entity interfaces, object fetchers |
 
 Exposed appears twice because its two APIs have different performance characteristics and
 both are in wide use: the SQL DSL maps rows directly, while the DAO layer adds an entity
-cache and lazy references. The DAO module drops to the DSL for the projection workload,
+cache and lazy references. The DAO module drops to the DSL for the `selectedColumns` workload,
 as DAO applications do.
 
 Storm, Exposed, and Ktorm are benchmarked through their Kotlin APIs, which are their primary
@@ -39,7 +39,7 @@ interaction and mapping, which both languages drive through the same runtime.
 
 Ktorm is benchmarked through its entity sequence API, its recommended interface for entity
 work: reference bindings drive the join and nested materialization for the read workloads,
-and it drops to the SQL DSL for the flat projection, as its documentation shows. The batch
+and it drops to the SQL DSL for the flat rows, as its documentation shows. The batch
 workloads use `bulkInsertReturning` from `ktorm-support-postgresql`, Ktorm's documented API for
 multi-row `INSERT ... RETURNING` on PostgreSQL, so the generated keys come back with the
 statement. (Core Ktorm's `batchInsert` returns affected-row counts only; on databases without
@@ -70,12 +70,15 @@ Exact dependency versions are pinned in `gradle/libs.versions.toml`.
    entity for that type (a lazy read shape of the owner table, for example), held to the
    tests of rule 2: documented features, recommended practice, no semantic penalty for the
    workload. Because such a shape exists to speed a query, its lines count as query code
-   rather than model code wherever lines of code are compared.
+   rather than model code wherever lines of code are compared. A type that any query on the
+   table can return, such as an owner with its pets, counts as model code for every library
+   that declares one.
 4. Libraries are free to use their natural mechanism for a workload. Hibernate uses
    `join fetch`, jOOQ uses `MULTISET`, Jimmer uses object fetchers that join the references
    and load a collection with one batched query, Exposed DAO loads references with batched
-   queries, Storm and the JDBC baseline use joins. Query counts therefore differ per
-   library; they are listed per workload below.
+   queries, and Storm joins the references and loads a list with one batched query. The JDBC
+   baseline takes the technique of the fastest of them in plain SQL, without the JSON of
+   `MULTISET`. Query counts therefore differ per library; they are listed per workload below.
 5. Applications of rules 2 and 3 are tracked in the table below and noted with the workloads they
    touch.
 6. Result shapes are equivalent across libraries per workload: the same rows, the same
@@ -157,7 +160,9 @@ Fetch one `visit` row by primary key. The `pet` foreign key stays a reference (l
 `Ref`, id-only object, or plain id, depending on the library); no join is executed.
 1 query per operation for every library.
 
-### projection
+### selectedColumns
+
+Results up to 2026-12-24 list this workload as `projection`.
 
 Same join shape, but only three columns (`pet.name`, `owner.last_name`, `city.name`)
 mapped into a flat row type. 1 query per operation for every library. The delta against
@@ -196,7 +201,7 @@ predicates, the shape of a search form or filter panel: JDBC and Hibernate assem
 statement text conditionally, jOOQ composes a `Condition`, Storm adds a `where()` per filter,
 Exposed and Exposed DAO build an `Op<Boolean>`, Ktorm reduces a condition list, and Jimmer
 relies on its null-predicate-ignoring `where()`. 1 query per operation for every library. The
-result is a flat projection (`pet.name`, `owner.last_name`, `city.name`). The sanity check
+result is a flat row (`pet.name`, `owner.last_name`, `city.name`). The sanity check
 always sees the first combination (city only), so its row count is a stable
 `PETS_PER_CITY`; the measured calls average over the whole cycle.
 
@@ -221,13 +226,17 @@ converge, is the cleaner read of per-row mapping cost.
 
 ### objectGraph
 
-Load the 50 owners of one city, each with their list of pets (an N+1-prone shape). Every
-library uses its recommended efficient strategy: Hibernate `join fetch` on the collection,
-jOOQ `MULTISET`, Jimmer a fetcher that joins the city and loads the pets with a batched query, Exposed DAO `with(...)`
-eager loading (2 queries), and JDBC, Exposed (DSL), Ktorm, and Storm one join grouped in memory
-(Storm selects the owner-pet row pair through its eagerly mapped graph in a single query;
-Ktorm queries the pet side joined to owner and city and groups by owner, as its docs show for
-one-to-many, which it does not model as an entity property).
+Load the 50 owners of one city in the order of their id, each with their list of pets (an
+N+1-prone shape). Every library uses its recommended efficient strategy: Hibernate `join fetch`
+on the collection, jOOQ `MULTISET`, Jimmer a fetcher that joins the city and loads the pets with
+a batched query, Storm a projection of the owner with a list of pets, which joins the city and
+loads the pets with a batched query (2 queries), Exposed DAO `with(...)` eager loading (2
+queries), and Exposed (DSL) and Ktorm one join grouped in memory (Ktorm queries the pet side
+joined to owner and city and groups by owner, as its docs show for one-to-many, which it does
+not model as an entity property). Storm can read the list in the statement of the owners as well
+(`@Joined`); for the 50 owners of this workload its default, the batched query, is the faster of
+the two. The JDBC baseline reads the owners with their city and then all their pets (2 queries),
+the fastest technique in the suite without JSON.
 This workload compares each library's sanctioned answer to the N+1 problem, not a naive
 lazy loop.
 

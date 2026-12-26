@@ -33,7 +33,7 @@ class JimmerQueries(private val sqlClient: KSqlClient) {
         select(table.fetch(petFetcher))
     }.execute()
 
-    fun projection(cityId: Long) = sqlClient.createQuery(Pet::class) {
+    fun selectedColumns(cityId: Long) = sqlClient.createQuery(Pet::class) {
         where(table.owner.city.id eq cityId)
         select(table.name, table.owner.lastName, table.owner.city.name)
     }.execute()

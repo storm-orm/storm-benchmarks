@@ -52,7 +52,7 @@ class KotlinFormsTest {
                         joinWithMapping(params.nextWindowBase(10), 10),
                         joinWithMapping(params.nextWindowBase(100), 100),
                         joinWithMapping(params.nextWindowBase(1000), 1000),
-                        projection(params.nextCityId()), batchInsert(params.nextBatchBase()), updateById(params.nextOwnerId()),
+                        selectedColumns(params.nextCityId()), batchInsert(params.nextBatchBase()), updateById(params.nextOwnerId()),
                         objectGraph(params.nextCityId()), keyset(params.nextKeysetCursor()), dynamic(params.nextDynamicFilter()),
                         multiStatement(params.nextMultiPetId()), graphInsert(params.nextGraphInserts()),
                     )
@@ -67,7 +67,7 @@ class KotlinFormsTest {
             joinWithMapping(params.nextWindowBase(10), 10),
             joinWithMapping(params.nextWindowBase(100), 100),
             joinWithMapping(params.nextWindowBase(1000), 1000),
-            projection(params.nextCityId()), batchInsert(params.nextBatchBase()), updateById(params.nextOwnerId()),
+            selectedColumns(params.nextCityId()), batchInsert(params.nextBatchBase()), updateById(params.nextOwnerId()),
             objectGraph(params.nextCityId()), keyset(params.nextKeysetCursor()), dynamic(params.nextDynamicFilter()),
             multiStatement(params.nextMultiPetId()), graphInsert(params.nextGraphInserts()),
         )
@@ -86,7 +86,7 @@ class KotlinFormsTest {
                 joinWithMapping(params.nextWindowBase(10), 10),
                 joinWithMapping(params.nextWindowBase(100), 100),
                 joinWithMapping(params.nextWindowBase(1000), 1000),
-                projection(params.nextCityId()), batchInsert(params.nextBatchBase()), updateById(params.nextOwnerId()),
+                selectedColumns(params.nextCityId()), batchInsert(params.nextBatchBase()), updateById(params.nextOwnerId()),
                 objectGraph(params.nextCityId()), keyset(params.nextKeysetCursor()), dynamic(params.nextDynamicFilter()),
                 multiStatement(params.nextMultiPetId()), graphInsert(params.nextGraphInserts()),
             )
@@ -100,7 +100,7 @@ class KotlinFormsTest {
             joinWithMapping(params.nextWindowBase(10), 10),
             joinWithMapping(params.nextWindowBase(100), 100),
             joinWithMapping(params.nextWindowBase(1000), 1000),
-            projection(params.nextCityId()), batchInsert(params.nextBatchBase()), updateById(params.nextOwnerId()),
+            selectedColumns(params.nextCityId()), batchInsert(params.nextBatchBase()), updateById(params.nextOwnerId()),
             objectGraph(params.nextCityId()), keyset(params.nextKeysetCursor()), dynamic(params.nextDynamicFilter()),
             multiStatement(params.nextMultiPetId()), graphInsert(params.nextGraphInserts()),
         )

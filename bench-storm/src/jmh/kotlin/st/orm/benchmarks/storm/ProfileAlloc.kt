@@ -66,9 +66,9 @@ fun main() {
         }
     }
 
-    // The dynamic workload's shape: a templated projection with a runtime-assembled predicate.
+    // The dynamic workload's shape: selected columns with a runtime-assembled predicate.
     val pets = orm.entity(Pet::class)
-    println("== dynamic (templated projection) allocation split ==")
+    println("== dynamic (selected columns) allocation split ==")
     measure("dynamic: predicate only", iterations) { i ->
         var predicate: PredicateBuilder<Pet, *, *> = Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong()
         predicate = predicate and (Pet_.birthDate greaterEq Dataset.DYNAMIC_MIN_BIRTH_DATE)

@@ -65,7 +65,7 @@ public class HibernateBenchmark {
                 .buildMetadata()
                 .buildSessionFactory();
         params = new Params();
-        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), projection(),
+        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
                 batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
         BenchDatabase.resetInsertedRows(dataSource);
         BenchDatabase.vacuumAnalyze(dataSource);
@@ -130,11 +130,11 @@ public class HibernateBenchmark {
     }
 
     @Benchmark
-    public List<PetRow> projection() {
-        return projection(params.nextCityId());
+    public List<PetRow> selectedColumns() {
+        return selectedColumns(params.nextCityId());
     }
 
-    List<PetRow> projection(long cityId) {
+    List<PetRow> selectedColumns(long cityId) {
         return sessionFactory.fromSession(session -> session
                 .createSelectionQuery(
                         "select p.name, o.lastName, c.name from Pet p join p.owner o join o.city c where c.id = :cityId",
@@ -170,7 +170,7 @@ public class HibernateBenchmark {
     List<Owner> objectGraph(long cityId) {
         return sessionFactory.fromSession(session -> session
                 .createSelectionQuery(
-                        "from Owner o join fetch o.pets join fetch o.city where o.city.id = :cityId",
+                        "from Owner o join fetch o.pets join fetch o.city where o.city.id = :cityId order by o.id",
                         Owner.class)
                 .setParameter("cityId", cityId)
                 .getResultList());

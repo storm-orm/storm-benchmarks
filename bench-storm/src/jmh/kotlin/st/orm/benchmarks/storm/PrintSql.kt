@@ -42,7 +42,7 @@ fun main() {
         pets.findAll((Pet_.id greater 0L) and (Pet_.id lessEq 100L))
     }
 
-    show("projection") {
+    show("selectedColumns") {
         pets.select(PetRow::class) { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
             .where(Pet_.owner.city.id eq 1L)
             .resultList
@@ -70,10 +70,9 @@ fun main() {
     }
 
     show("objectGraph") {
-        pets.select(Pet_.owner.city.id eq 1L)
-            .orderBy(Pet_.owner)
-            .resultGroupedBy(Pet_.owner)
-            .map { (owner, ownerPets) -> OwnerWithPets(owner, ownerPets) }
+        orm.projection(OwnerWithPets::class).select(OwnerWithPets_.city.id eq 1L)
+            .orderBy(OwnerWithPets_.id)
+            .resultList
     }
 
     show("keyset") {

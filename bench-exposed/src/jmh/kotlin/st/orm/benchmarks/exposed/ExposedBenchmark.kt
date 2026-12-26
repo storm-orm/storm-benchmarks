@@ -59,7 +59,7 @@ open class ExposedBenchmark {
         params = Params()
         Sanity.verify(
             singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(),
-            projection(), batchInsert(), updateById(), objectGraph(),
+            selectedColumns(), batchInsert(), updateById(), objectGraph(),
             keyset(), dynamic(), multiStatement(), graphInsert(),
         )
         BenchDatabase.resetInsertedRows(dataSource)
@@ -105,9 +105,9 @@ open class ExposedBenchmark {
     }
 
     @Benchmark
-    fun projection(): List<PetRow> = projection(params.nextCityId())
+    fun selectedColumns(): List<PetRow> = selectedColumns(params.nextCityId())
 
-    fun projection(cityId: Long) = transaction(database) {
+    fun selectedColumns(cityId: Long) = transaction(database) {
         (Pets innerJoin Owners innerJoin Cities)
             .select(Pets.name, Owners.lastName, Cities.name)
             .where { Owners.cityId eq cityId }

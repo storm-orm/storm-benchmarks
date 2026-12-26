@@ -20,7 +20,7 @@ MODULES=(bench-jdbc bench-storm bench-hibernate bench-jooq bench-exposed bench-e
 if [[ $# -gt 0 ]]; then
     MODULES=("$@")
 fi
-WORKLOADS=(singleRowById joinWithMapping100 projection batchInsert updateById objectGraph)
+WORKLOADS=(singleRowById joinWithMapping100 selectedColumns batchInsert updateById objectGraph)
 
 IMAGE="${BENCH_PG_IMAGE:-postgres:17-alpine}"
 CONTAINER="bench-statement-audit"
