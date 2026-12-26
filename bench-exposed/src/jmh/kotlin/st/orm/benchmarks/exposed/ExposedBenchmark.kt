@@ -63,7 +63,7 @@ open class ExposedBenchmark {
             keyset(), dynamic(), multiStatement(), graphInsert(),
         )
         BenchDatabase.resetInsertedRows(dataSource)
-        BenchDatabase.vacuumAnalyze(dataSource)
+        BenchDatabase.settleTables(dataSource)
     }
 
     @TearDown(Level.Iteration)

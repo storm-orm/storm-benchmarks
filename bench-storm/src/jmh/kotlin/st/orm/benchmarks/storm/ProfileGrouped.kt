@@ -5,10 +5,11 @@ import st.orm.benchmarks.common.Dataset
 import st.orm.template.ORMTemplate
 import st.orm.template.eq
 
-/** Compares the ways to read owners with their pets: the pets as a list, ordered and grouped, and the projection of objectGraph. */
+/** Compares the ways to read owners with their pets: the pets as a list, ordered and grouped, and the view of objectGraph. */
 fun main() {
     val orm = ORMTemplate.of(BenchDatabase.dataSource())
     val pets = orm.entity(Pet::class)
+    val owners = orm.entity(Owner::class)
 
     fun measure(label: String, iterations: Int, block: (Int) -> Any?) {
         repeat(iterations) { block(it) } // warmup
@@ -37,9 +38,10 @@ fun main() {
             .orderBy(Pet_.owner)
             .resultGroupedBy(Pet_.owner)
     }
-    measure("objectGraph (projection with a list)", iterations) { i ->
-        orm.projection(OwnerWithPets::class).select(OwnerWithPets_.city.id eq (i % Dataset.CITIES + 1).toLong())
-            .orderBy(OwnerWithPets_.id)
+    measure("objectGraph (view with a list)", iterations) { i ->
+        owners.select(OwnerView::class)
+            .where(Owner_.city.id eq (i % Dataset.CITIES + 1).toLong())
+            .orderBy(Owner_.id)
             .resultList
     }
 }

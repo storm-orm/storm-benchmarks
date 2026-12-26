@@ -64,7 +64,7 @@ open class ExposedDaoBenchmark {
             keyset(), dynamic(), multiStatement(), graphInsert(),
         )
         BenchDatabase.resetInsertedRows(dataSource)
-        BenchDatabase.vacuumAnalyze(dataSource)
+        BenchDatabase.settleTables(dataSource)
     }
 
     @TearDown(Level.Iteration)

@@ -26,6 +26,8 @@ fun main() {
     val orm = ORMTemplate.of(dataSource)
     val visits = orm.entity(Visit::class)
     val pets = orm.entity(Pet::class)
+    val owners = orm.entity(Owner::class)
+    val ownerCityRefs = orm.entity(OwnerCityRef::class)
 
     fun show(label: String, block: () -> Any?) {
         println("=== $label ===")
@@ -62,16 +64,16 @@ fun main() {
     }
 
     show("updateById") {
-        val owners = orm.entity(OwnerCityRef::class)
         transactionBlocking {
-            val owner = owners.getById(1L)
-            owners.update(owner.copy(telephone = "5550000000"))
+            val owner = ownerCityRefs.getById(1L)
+            ownerCityRefs.update(owner.copy(telephone = "5550000000"))
         }
     }
 
     show("objectGraph") {
-        orm.projection(OwnerWithPets::class).select(OwnerWithPets_.city.id eq 1L)
-            .orderBy(OwnerWithPets_.id)
+        owners.select(OwnerView::class)
+            .where(Owner_.city.id eq 1L)
+            .orderBy(Owner_.id)
             .resultList
     }
 

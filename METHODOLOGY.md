@@ -115,11 +115,14 @@ the literal scroll limit, the write-set dependency ordering) are defaults, not s
 - **Database**: PostgreSQL 17 (alpine image) in Docker with a tmpfs data directory and
   `fsync=off`, `synchronous_commit=off`, `full_page_writes=off`, `shared_buffers=256MB`.
   These settings trade durability for run-to-run stability, identically for every library.
-- **Planner statistics and table state**: every fork runs `VACUUM ANALYZE` at trial setup,
-  so it measures against settled tables and fresh statistics regardless of which workload ran
-  before it. The vacuum pays the cleanup debt a write-heavy workload leaves behind (without
-  it, the earliest forks of the following benchmark scan dead tuples while autovacuum catches
-  up, widening their fork ranges). The statistics refresh matters because automatic statistics
+- **Planner statistics and table state**: every fork runs `CLUSTER` on the primary key of every
+  table and then `VACUUM ANALYZE` at trial setup, so every library measures against the same
+  tables, indexes and statistics regardless of which workloads ran before it. Deleting the rows a
+  write workload inserted is not enough: the indexes keep the size they grew to and updated rows
+  stay on other pages, so the planner chooses another plan for the same statement. Results up to
+  2026-12-24 ran `VACUUM ANALYZE` only. The JDBC baseline ran `dynamic` before the first
+  `graphInsert` and every library after it, so the gap to the baseline on that workload is too
+  wide in those results. The statistics refresh matters because automatic statistics
   collection is disabled on the container (`autovacuum_analyze_threshold` set unreachably
   high; autovacuum's vacuum stays on as a backstop): the write workloads churn enough rows
   that an autovacuum `ANALYZE` landing mid-suite can flip cached prepared plans between the
@@ -229,7 +232,7 @@ converge, is the cleaner read of per-row mapping cost.
 Load the 50 owners of one city in the order of their id, each with their list of pets (an
 N+1-prone shape). Every library uses its recommended efficient strategy: Hibernate `join fetch`
 on the collection, jOOQ `MULTISET`, Jimmer a fetcher that joins the city and loads the pets with
-a batched query, Storm a projection of the owner with a list of pets, which joins the city and
+a batched query, Storm a view of the owner with a list of pets, which joins the city and
 loads the pets with a batched query (2 queries), Exposed DAO `with(...)` eager loading (2
 queries), and Exposed (DSL) and Ktorm one join grouped in memory (Ktorm queries the pet side
 joined to owner and city and groups by owner, as its docs show for one-to-many, which it does
@@ -374,7 +377,7 @@ mean of its measurement iterations), with the fork range, fastest to slowest, in
 alongside. The median is robust to individual forks drawing an unlucky garbage
 collection, scheduling or JIT profile, and it does not reward implementations whose forks vary
 more, the way an optimistic fastest-fork estimator would. Under the table-state discipline
-(per-trial `VACUUM ANALYZE`, pinned planner statistics) fork means agree closely, so the median
+(tables rewritten per trial, pinned planner statistics) fork means agree closely, so the median
 and the fastest fork tell the same story: on the published run, switching between the two moves
 one leading-group membership across the twelve workloads, Hibernate on the update, which is 3.3%
 behind the fastest framework by the median and 2.9% by the fastest fork. The rule is applied to

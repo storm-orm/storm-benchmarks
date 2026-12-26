@@ -72,7 +72,7 @@ public class JimmerBenchmark {
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
                 batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
         BenchDatabase.resetInsertedRows(dataSource);
-        BenchDatabase.vacuumAnalyze(dataSource);
+        BenchDatabase.settleTables(dataSource);
     }
 
     @TearDown(Level.Iteration)

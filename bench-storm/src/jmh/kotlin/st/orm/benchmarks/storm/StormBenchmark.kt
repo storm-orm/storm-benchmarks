@@ -20,7 +20,6 @@ import st.orm.benchmarks.common.Sanity
 import st.orm.Ref
 import st.orm.Scrollable
 import st.orm.repository.EntityRepository
-import st.orm.repository.ProjectionRepository
 import st.orm.template.ORMTemplate
 import st.orm.template.and
 import st.orm.template.eq
@@ -34,7 +33,7 @@ import javax.sql.DataSource
 
 /**
  * Storm using its idiomatic Kotlin API: repositories, the metamodel select
- * DSL, SQL templates for the selected columns, a projection for the object graph, and the ambient transaction API.
+ * DSL, SQL templates for the selected columns, a view with a list for the object graph, and the ambient transaction API.
  * Entity graphs (pet with owner and city) load in a single auto-joined query.
  */
 @BenchmarkMode(Mode.AverageTime)
@@ -50,8 +49,8 @@ open class StormBenchmark {
     lateinit var orm: ORMTemplate
     lateinit var visits: EntityRepository<Visit, Long>
     lateinit var pets: EntityRepository<Pet, Long>
-    lateinit var owners: EntityRepository<OwnerCityRef, Long>
-    lateinit var ownersWithPets: ProjectionRepository<OwnerWithPets, Long>
+    lateinit var owners: EntityRepository<Owner, Long>
+    lateinit var ownerCityRefs: EntityRepository<OwnerCityRef, Long>
     lateinit var params: Params
 
     @Setup(Level.Trial)
@@ -60,14 +59,14 @@ open class StormBenchmark {
         orm = ORMTemplate.of(dataSource)
         visits = orm.entity(Visit::class)
         pets = orm.entity(Pet::class)
-        owners = orm.entity(OwnerCityRef::class)
-        ownersWithPets = orm.projection(OwnerWithPets::class)
+        owners = orm.entity(Owner::class)
+        ownerCityRefs = orm.entity(OwnerCityRef::class)
         params = Params()
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(),
             selectedColumns(), batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(),
             graphInsert())
         BenchDatabase.resetInsertedRows(dataSource)
-        BenchDatabase.vacuumAnalyze(dataSource)
+        BenchDatabase.settleTables(dataSource)
     }
 
     @TearDown(Level.Iteration)
@@ -96,8 +95,8 @@ open class StormBenchmark {
     fun updateById(): OwnerCityRef = updateById(params.nextOwnerId())
 
     fun updateById(id: Long) = transactionBlocking {
-        val owner = owners.getById(id)
-        owner.copy(telephone = Params.toggleTelephone(owner.telephone)).also { owners.update(it) }
+        val owner = ownerCityRefs.getById(id)
+        owner.copy(telephone = Params.toggleTelephone(owner.telephone)).also { ownerCityRefs.update(it) }
     }
 
     @Benchmark
@@ -125,10 +124,11 @@ open class StormBenchmark {
     }
 
     @Benchmark
-    fun objectGraph(): List<OwnerWithPets> = objectGraph(params.nextCityId())
+    fun objectGraph(): List<OwnerView> = objectGraph(params.nextCityId())
 
-    fun objectGraph(cityId: Long) = ownersWithPets.select(OwnerWithPets_.city.id eq cityId)
-        .orderBy(OwnerWithPets_.id)
+    fun objectGraph(cityId: Long) = owners.select(OwnerView::class)
+        .where(Owner_.city.id eq cityId)
+        .orderBy(Owner_.id)
         .resultList
 
     @Benchmark
