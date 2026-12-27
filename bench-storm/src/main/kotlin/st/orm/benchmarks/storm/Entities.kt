@@ -65,19 +65,19 @@ data class PetRow(val petName: String, val ownerLastName: String, val cityName: 
 /** The read shape of the object graph: an owner with its city and its pets. */
 @ProjectionOf(Owner::class)
 data class OwnerView(
-    @PK val id: Long,
+    val id: Long,
     val firstName: String,
     val lastName: String,
     val address: String,
     val telephone: String,
-    @FK val city: City,
+    val city: City,
     val pets: List<PetView>,
 ) : Projection<Long>
 
 @ProjectionOf(Pet::class)
 data class PetView(
-    @PK val id: Long,
+    val id: Long,
     val name: String,
     val birthDate: LocalDate,
-    @FK val type: Ref<PetType>,
+    val type: Ref<PetType>,
 ) : Projection<Long>
