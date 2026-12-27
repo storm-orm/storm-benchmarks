@@ -11,8 +11,8 @@ the runner instance, so numbers are not comparable across runs, and no chart or 
 the JDBC baseline in each table is the fixed reference for that table. To measure a change in
 Storm itself, use the workflow's `baseline_ref` A/B mode, which runs two refs back to back on one
 instance. The ranking within a table can depend on the processor too: the `cpu_model` input stops a
-run at once on any other processor than the one it names. See [`../METHODOLOGY.md`](../METHODOLOGY.md) for what each workload measures and the
-fairness rules.
+run at once on any other processor than the one it names. See
+[`../METHODOLOGY.md`](../METHODOLOGY.md) for what each workload measures and the fairness rules.
 
 | Run | Storm | Runner | Notes |
 |---|---|---|---|
