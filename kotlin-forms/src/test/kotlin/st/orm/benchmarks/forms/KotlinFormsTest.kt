@@ -17,6 +17,8 @@ import st.orm.benchmarks.forms.hibernate.HibernateQueries
 import st.orm.benchmarks.forms.hibernate.Owner
 import st.orm.benchmarks.forms.hibernate.Pet
 import st.orm.benchmarks.forms.hibernate.PetType
+import st.orm.benchmarks.forms.hibernate.Specialty
+import st.orm.benchmarks.forms.hibernate.Vet
 import st.orm.benchmarks.forms.hibernate.Visit
 import st.orm.benchmarks.forms.jdbc.JdbcQueries
 import st.orm.benchmarks.forms.jimmer.JimmerQueries
@@ -42,7 +44,10 @@ class KotlinFormsTest {
             .applySetting(AvailableSettings.PHYSICAL_NAMING_STRATEGY, PhysicalNamingStrategySnakeCaseImpl())
             .build()
         MetadataSources(registry)
-            .addAnnotatedClasses(City::class.java, Owner::class.java, PetType::class.java, Pet::class.java, Visit::class.java)
+            .addAnnotatedClasses(
+                City::class.java, Owner::class.java, PetType::class.java, Pet::class.java, Visit::class.java,
+                Specialty::class.java, Vet::class.java,
+            )
             .buildMetadata()
             .buildSessionFactory()
             .use { sessionFactory ->
@@ -56,6 +61,9 @@ class KotlinFormsTest {
                         objectGraph(params.nextCityId()), keyset(params.nextKeysetCursor()), dynamic(params.nextDynamicFilter()),
                         multiStatement(params.nextMultiPetId()), graphInsert(params.nextGraphInserts()),
                     )
+                    manyToMany(params.nextCityId()).let { vets ->
+                        Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size })
+                    }
                 }
             }
     }
@@ -71,6 +79,9 @@ class KotlinFormsTest {
             objectGraph(params.nextCityId()), keyset(params.nextKeysetCursor()), dynamic(params.nextDynamicFilter()),
             multiStatement(params.nextMultiPetId()), graphInsert(params.nextGraphInserts()),
         )
+        manyToMany(params.nextCityId()).let { vets ->
+            Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size })
+        }
     }
 
     @Test
@@ -90,6 +101,9 @@ class KotlinFormsTest {
                 objectGraph(params.nextCityId()), keyset(params.nextKeysetCursor()), dynamic(params.nextDynamicFilter()),
                 multiStatement(params.nextMultiPetId()), graphInsert(params.nextGraphInserts()),
             )
+            manyToMany(params.nextCityId()).let { vets ->
+                Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size })
+            }
         }
     }
 
@@ -104,5 +118,8 @@ class KotlinFormsTest {
             objectGraph(params.nextCityId()), keyset(params.nextKeysetCursor()), dynamic(params.nextDynamicFilter()),
             multiStatement(params.nextMultiPetId()), graphInsert(params.nextGraphInserts()),
         )
+        manyToMany(params.nextCityId()).let { vets ->
+            Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size })
+        }
     }
 }

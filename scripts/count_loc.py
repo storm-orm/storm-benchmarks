@@ -32,6 +32,8 @@ MODEL_FILES = {
         "bench-jimmer/src/main/java/st/orm/benchmarks/jimmer/PetType.java",
         "bench-jimmer/src/main/java/st/orm/benchmarks/jimmer/Pet.java",
         "bench-jimmer/src/main/java/st/orm/benchmarks/jimmer/Visit.java",
+        "bench-jimmer/src/main/java/st/orm/benchmarks/jimmer/Specialty.java",
+        "bench-jimmer/src/main/java/st/orm/benchmarks/jimmer/Vet.java",
     ],
     "exposed": ["bench-exposed/src/main/kotlin/st/orm/benchmarks/exposed/Tables.kt"],
     "ktorm": ["bench-ktorm/src/main/kotlin/st/orm/benchmarks/ktorm/Tables.kt"],
@@ -42,6 +44,8 @@ MODEL_FILES = {
         "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/PetType.java",
         "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Pet.java",
         "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Visit.java",
+        "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Specialty.java",
+        "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Vet.java",
         "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/PetRow.java",
     ],
 }

@@ -63,6 +63,15 @@ class HibernateQueries(private val sessionFactory: SessionFactory) {
             .resultList
     }
 
+    fun manyToMany(cityId: Long) = sessionFactory.fromSession { session ->
+        session.createSelectionQuery(
+            "from Vet v left join fetch v.specialties where v.city.id = :cityId order by v.id",
+            Vet::class.java,
+        )
+            .setParameter("cityId", cityId)
+            .resultList
+    }
+
     // Dirty checking: the flush at commit detects the change and issues the UPDATE.
     fun updateById(id: Long) = sessionFactory.fromTransaction { session ->
         session.find(Owner::class.java, id).apply {

@@ -62,6 +62,15 @@ class JimmerQueries(private val sqlClient: KSqlClient) {
         })
     }.execute()
 
+    fun manyToMany(cityId: Long) = sqlClient.createQuery(Vet::class) {
+        where(table.city.id eq cityId)
+        orderBy(table.id.asc())
+        select(table.fetchBy {
+            allScalarFields()
+            specialties { allScalarFields() }
+        })
+    }.execute()
+
     fun updateById(id: Long) = sqlClient.transaction {
         val owner = sqlClient.findOneById(Owner::class, id)
         // Jimmer writes the properties that are set, so an object with only these two updates one column.

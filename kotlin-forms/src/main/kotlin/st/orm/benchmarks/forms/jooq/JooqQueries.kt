@@ -13,10 +13,16 @@ import st.orm.benchmarks.common.model.Models.Owner
 import st.orm.benchmarks.common.model.Models.OwnerWithPets
 import st.orm.benchmarks.common.model.Models.Pet
 import st.orm.benchmarks.common.model.Models.PetRow
+import st.orm.benchmarks.common.model.Models.Specialty
+import st.orm.benchmarks.common.model.Models.Vet
+import st.orm.benchmarks.common.model.Models.VetWithSpecialties
 import st.orm.benchmarks.common.model.Models.Visit
 import st.orm.benchmarks.jooq.generated.Tables.CITY
 import st.orm.benchmarks.jooq.generated.Tables.OWNER
 import st.orm.benchmarks.jooq.generated.Tables.PET
+import st.orm.benchmarks.jooq.generated.Tables.SPECIALTY
+import st.orm.benchmarks.jooq.generated.Tables.VET
+import st.orm.benchmarks.jooq.generated.Tables.VET_SPECIALTY
 import st.orm.benchmarks.jooq.generated.Tables.VISIT
 
 /** The queries of JooqBenchmark, in Kotlin. */
@@ -92,6 +98,22 @@ class JooqQueries(private val ctx: DSLContext) {
         .fetch { (id, firstName, lastName, address, telephone, ownerCityId, cityName, pets) ->
             val owner = Owner(id, firstName, lastName, address, telephone, City(ownerCityId, cityName))
             OwnerWithPets(owner, pets.map { (id, name, birthDate, typeId) -> Pet(id, name, birthDate, typeId, owner) })
+        }
+
+    fun manyToMany(cityId: Long) = ctx.select(
+        VET.ID, VET.FIRST_NAME, VET.LAST_NAME,
+        multiset(
+            select(SPECIALTY.ID, SPECIALTY.NAME)
+                .from(VET_SPECIALTY)
+                .join(SPECIALTY).on(VET_SPECIALTY.SPECIALTY_ID.eq(SPECIALTY.ID))
+                .where(VET_SPECIALTY.VET_ID.eq(VET.ID)),
+        ),
+    )
+        .from(VET)
+        .where(VET.CITY_ID.eq(cityId))
+        .orderBy(VET.ID)
+        .fetch { (id, firstName, lastName, specialties) ->
+            VetWithSpecialties(Vet(id, firstName, lastName), specialties.map { (id, name) -> Specialty(id, name) })
         }
 
     // UpdatableRecord.store() tracks changed fields and updates only those.
