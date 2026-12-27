@@ -32,6 +32,7 @@ WORKLOAD_ORDER = [
     "joinWithMapping100",
     "joinWithMapping1000",
     "objectGraph",
+    "manyToMany",
     "batchInsert",
     "updateById",
     "multiStatement",

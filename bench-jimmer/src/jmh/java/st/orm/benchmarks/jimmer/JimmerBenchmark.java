@@ -71,6 +71,8 @@ public class JimmerBenchmark {
         params = new Params();
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
                 batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
+        List<Vet> vets = manyToMany();
+        Sanity.verifyManyToMany(vets.size(), vets.stream().mapToInt(vet -> vet.specialties().size()).sum());
         BenchDatabase.resetInsertedRows(dataSource);
         BenchDatabase.settleTables(dataSource);
     }
@@ -176,6 +178,23 @@ public class JimmerBenchmark {
                                 .allScalarFields()
                                 .city(ReferenceFetchType.JOIN_ALWAYS, Fetchers.CITY_FETCHER.allScalarFields())
                                 .pets(Fetchers.PET_FETCHER.allScalarFields())))
+                .execute();
+    }
+
+    @Benchmark
+    public List<Vet> manyToMany() {
+        return manyToMany(params.nextCityId());
+    }
+
+    List<Vet> manyToMany(long cityId) {
+        VetTable table = VetTable.$;
+        return sqlClient.createQuery(table)
+                .where(table.city().id().eq(cityId))
+                .orderBy(table.id().asc())
+                .select(table.fetch(
+                        Fetchers.VET_FETCHER
+                                .allScalarFields()
+                                .specialties(Fetchers.SPECIALTY_FETCHER.allScalarFields())))
                 .execute();
     }
 

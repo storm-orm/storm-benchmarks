@@ -26,6 +26,16 @@ public final class Models {
     public record PetRow(String petName, String ownerLastName, String cityName) {
     }
 
+    public record Specialty(long id, String name) {
+    }
+
+    public record Vet(long id, String firstName, String lastName) {
+    }
+
+    /** Result shape of the many-to-many workload. */
+    public record VetWithSpecialties(Vet vet, List<Specialty> specialties) {
+    }
+
     /** Result shape of the object-graph workload. */
     public record OwnerWithPets(Owner owner, List<Pet> pets) {
     }

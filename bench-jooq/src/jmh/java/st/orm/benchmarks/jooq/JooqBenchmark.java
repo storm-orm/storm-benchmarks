@@ -27,6 +27,9 @@ import st.orm.benchmarks.common.model.Models.Owner;
 import st.orm.benchmarks.common.model.Models.OwnerWithPets;
 import st.orm.benchmarks.common.model.Models.Pet;
 import st.orm.benchmarks.common.model.Models.PetRow;
+import st.orm.benchmarks.common.model.Models.Specialty;
+import st.orm.benchmarks.common.model.Models.Vet;
+import st.orm.benchmarks.common.model.Models.VetWithSpecialties;
 import st.orm.benchmarks.common.model.Models.Visit;
 
 import javax.sql.DataSource;
@@ -40,6 +43,9 @@ import static org.jooq.impl.DSL.select;
 import static st.orm.benchmarks.jooq.generated.Tables.CITY;
 import static st.orm.benchmarks.jooq.generated.Tables.OWNER;
 import static st.orm.benchmarks.jooq.generated.Tables.PET;
+import static st.orm.benchmarks.jooq.generated.Tables.SPECIALTY;
+import static st.orm.benchmarks.jooq.generated.Tables.VET;
+import static st.orm.benchmarks.jooq.generated.Tables.VET_SPECIALTY;
 import static st.orm.benchmarks.jooq.generated.Tables.VISIT;
 
 /**
@@ -67,6 +73,8 @@ public class JooqBenchmark {
         params = new Params();
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
                 batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
+        List<VetWithSpecialties> vets = manyToMany();
+        Sanity.verifyManyToMany(vets.size(), vets.stream().mapToInt(vet -> vet.specialties().size()).sum());
         BenchDatabase.resetInsertedRows(dataSource);
         BenchDatabase.settleTables(dataSource);
     }
@@ -188,6 +196,27 @@ public class JooqBenchmark {
                             .map(pet -> new Pet(pet.value1(), pet.value2(), pet.value3(), pet.value4(), owner));
                     return new OwnerWithPets(owner, pets);
                 });
+    }
+
+    @Benchmark
+    public List<VetWithSpecialties> manyToMany() {
+        return manyToMany(params.nextCityId());
+    }
+
+    List<VetWithSpecialties> manyToMany(long cityId) {
+        return ctx.select(
+                        VET.ID, VET.FIRST_NAME, VET.LAST_NAME,
+                        multiset(
+                                select(SPECIALTY.ID, SPECIALTY.NAME)
+                                        .from(VET_SPECIALTY)
+                                        .join(SPECIALTY).on(VET_SPECIALTY.SPECIALTY_ID.eq(SPECIALTY.ID))
+                                        .where(VET_SPECIALTY.VET_ID.eq(VET.ID))))
+                .from(VET)
+                .where(VET.CITY_ID.eq(cityId))
+                .orderBy(VET.ID)
+                .fetch(record -> new VetWithSpecialties(
+                        new Vet(record.value1(), record.value2(), record.value3()),
+                        record.value4().map(specialty -> new Specialty(specialty.value1(), specialty.value2()))));
     }
 
     @Benchmark

@@ -20,6 +20,8 @@ import static st.orm.benchmarks.common.Dataset.CITIES;
 import static st.orm.benchmarks.common.Dataset.OWNERS;
 import static st.orm.benchmarks.common.Dataset.PETS;
 import static st.orm.benchmarks.common.Dataset.PET_TYPES;
+import static st.orm.benchmarks.common.Dataset.SPECIALTIES;
+import static st.orm.benchmarks.common.Dataset.VETS;
 import static st.orm.benchmarks.common.Dataset.VISITS;
 
 /**
@@ -41,7 +43,8 @@ public final class BenchDatabase {
 
     private static final String IMAGE = System.getProperty("bench.postgres.image", "postgres:17-alpine");
     private static final int POOL_SIZE = Integer.getInteger("bench.pool.size", 10);
-    private static final List<String> TABLES = List.of("city", "pet_type", "owner", "pet", "visit");
+    private static final List<String> TABLES = List.of("city", "pet_type", "owner", "pet", "visit", "specialty", "vet",
+            "vet_specialty");
 
     private static HikariDataSource dataSource;
 
@@ -256,11 +259,50 @@ public final class BenchDatabase {
             }
             statement.executeBatch();
         }
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO specialty (id, name) VALUES (?, ?)")) {
+            for (int i = 1; i <= SPECIALTIES; i++) {
+                statement.setLong(1, i);
+                statement.setString(2, Dataset.specialtyName(i));
+                statement.addBatch();
+            }
+            statement.executeBatch();
+        }
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO vet (id, first_name, last_name, city_id) VALUES (?, ?, ?, ?)")) {
+            for (int i = 1; i <= VETS; i++) {
+                statement.setLong(1, i);
+                statement.setString(2, Dataset.firstName(i));
+                statement.setString(3, Dataset.lastName(i));
+                statement.setLong(4, (i % CITIES) + 1);
+                statement.addBatch();
+                if (i % 1000 == 0) {
+                    statement.executeBatch();
+                }
+            }
+            statement.executeBatch();
+        }
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO vet_specialty (vet_id, specialty_id) VALUES (?, ?)")) {
+            for (int i = 1; i <= VETS; i++) {
+                for (int position = 0; position < Dataset.specialtyCount(i); position++) {
+                    statement.setLong(1, i);
+                    statement.setLong(2, Dataset.specialtyId(i, position));
+                    statement.addBatch();
+                }
+                if (i % 1000 == 0) {
+                    statement.executeBatch();
+                }
+            }
+            statement.executeBatch();
+        }
         try (Statement statement = connection.createStatement()) {
             statement.execute("SELECT setval(pg_get_serial_sequence('city', 'id'), " + CITIES + ")");
             statement.execute("SELECT setval(pg_get_serial_sequence('pet_type', 'id'), " + PET_TYPES + ")");
             statement.execute("SELECT setval(pg_get_serial_sequence('owner', 'id'), " + OWNERS + ")");
             statement.execute("SELECT setval(pg_get_serial_sequence('pet', 'id'), " + PETS + ")");
+            statement.execute("SELECT setval(pg_get_serial_sequence('specialty', 'id'), " + SPECIALTIES + ")");
+            statement.execute("SELECT setval(pg_get_serial_sequence('vet', 'id'), " + VETS + ")");
             statement.execute("ANALYZE");
         }
     }

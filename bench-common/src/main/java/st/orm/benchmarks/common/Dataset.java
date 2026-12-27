@@ -12,6 +12,8 @@ import java.time.LocalDate;
  *   <li>{@code pet.owner_id = (petIndex % OWNERS) + 1} — 2 pets per owner, 100 pets per city</li>
  *   <li>{@code pet.type_id = (petIndex % PET_TYPES) + 1}</li>
  *   <li>{@code visit.pet_id = (visitIndex % PETS) + 1} — 3 visits per pet</li>
+ *   <li>{@code vet.city_id = (vetIndex % CITIES) + 1} — 50 vets per city</li>
+ *   <li>a vet has {@code ((vetIndex - 1) / CITIES) % 4} specialties, so none to three, and 73 per city</li>
  * </ul>
  */
 public final class Dataset {
@@ -22,6 +24,11 @@ public final class Dataset {
     public static final int PETS = 10_000;
     public static final int VISITS = 30_000;
 
+    public static final int SPECIALTIES = 20;
+    public static final int VETS = 5_000;
+    public static final int VETS_PER_CITY = VETS / CITIES;
+    /** The specialties of the vets of one city together: 13 vets have none, 13 one, 12 two and 12 three. */
+    public static final int VET_SPECIALTIES_PER_CITY = 73;
     public static final int OWNERS_PER_CITY = OWNERS / CITIES;
     public static final int PETS_PER_OWNER = PETS / OWNERS;
     public static final int PETS_PER_CITY = PETS / CITIES;
@@ -57,6 +64,20 @@ public final class Dataset {
             case 5 -> "bird";
             default -> "hamster";
         };
+    }
+
+    public static String specialtyName(int index) {
+        return "Specialty %02d".formatted(index);
+    }
+
+    /** The number of specialties of a vet: none to three, in turn for the vets of a city. */
+    public static int specialtyCount(int vetIndex) {
+        return ((vetIndex - 1) / CITIES) % 4;
+    }
+
+    /** The id of a specialty of a vet, for a position below {@link #specialtyCount(int)}. The ids of a vet differ. */
+    public static long specialtyId(int vetIndex, int position) {
+        return ((vetIndex + position * 7) % SPECIALTIES) + 1;
     }
 
     public static String firstName(int index) {

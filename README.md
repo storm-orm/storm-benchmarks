@@ -23,6 +23,7 @@ interpret results.
 | `batchInsert` | 100 rows in a transaction, generated keys returned |
 | `updateById` | One row read by primary key, one column changed and persisted atomically |
 | `objectGraph` | 50 parents with their child collections (N+1-prone shape) |
+| `manyToMany` | 50 parents with the rows a join table connects to them, none to three each |
 | `keyset` | One page of 20 rows via keyset (seek) pagination, object graph materialized |
 | `dynamic` | A filtered search built at runtime from a cycling set of optional predicates |
 | `multiStatement` | One transaction: insert a row, obtain the persisted entity, update it (create-then-amend) |

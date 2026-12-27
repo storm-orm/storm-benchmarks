@@ -1,5 +1,6 @@
 package st.orm.benchmarks.exposeddao
 
+import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 import org.jetbrains.exposed.v1.dao.LongEntity
@@ -36,6 +37,22 @@ object Visits : LongIdTable("visit") {
     val description = varchar("description", 200)
 }
 
+object Specialties : LongIdTable("specialty") {
+    val name = varchar("name", 50)
+}
+
+object Vets : LongIdTable("vet") {
+    val firstName = varchar("first_name", 50)
+    val lastName = varchar("last_name", 50)
+    val cityId = reference("city_id", Cities)
+}
+
+object VetSpecialties : Table("vet_specialty") {
+    val vet = reference("vet_id", Vets)
+    val specialty = reference("specialty_id", Specialties)
+    override val primaryKey = PrimaryKey(vet, specialty)
+}
+
 class CityDao(id: EntityID<Long>) : LongEntity(id) {
     companion object : LongEntityClass<CityDao>(Cities)
 
@@ -70,6 +87,20 @@ class VisitDao(id: EntityID<Long>) : LongEntity(id) {
     var description by Visits.description
 }
 
+class SpecialtyDao(id: EntityID<Long>) : LongEntity(id) {
+    companion object : LongEntityClass<SpecialtyDao>(Specialties)
+
+    var name by Specialties.name
+}
+
+class VetDao(id: EntityID<Long>) : LongEntity(id) {
+    companion object : LongEntityClass<VetDao>(Vets)
+
+    var firstName by Vets.firstName
+    var lastName by Vets.lastName
+    var specialties by SpecialtyDao via VetSpecialties
+}
+
 data class City(val id: Long, val name: String)
 
 data class Owner(
@@ -99,3 +130,9 @@ data class Visit(
 data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
 
 data class OwnerWithPets(val owner: Owner, val pets: List<Pet>)
+
+data class Specialty(val id: Long, val name: String)
+
+data class Vet(val id: Long, val firstName: String, val lastName: String)
+
+data class VetWithSpecialties(val vet: Vet, val specialties: List<Specialty>)

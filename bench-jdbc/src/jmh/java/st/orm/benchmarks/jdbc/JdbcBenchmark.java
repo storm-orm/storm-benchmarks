@@ -22,6 +22,9 @@ import st.orm.benchmarks.common.model.Models.Owner;
 import st.orm.benchmarks.common.model.Models.OwnerWithPets;
 import st.orm.benchmarks.common.model.Models.Pet;
 import st.orm.benchmarks.common.model.Models.PetRow;
+import st.orm.benchmarks.common.model.Models.Specialty;
+import st.orm.benchmarks.common.model.Models.Vet;
+import st.orm.benchmarks.common.model.Models.VetWithSpecialties;
 import st.orm.benchmarks.common.model.Models.Visit;
 
 import javax.sql.DataSource;
@@ -59,6 +62,8 @@ public class JdbcBenchmark {
         params = new Params();
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
                 batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
+        List<VetWithSpecialties> vets = manyToMany();
+        Sanity.verifyManyToMany(vets.size(), vets.stream().mapToInt(vet -> vet.specialties().size()).sum());
         BenchDatabase.resetInsertedRows(dataSource);
         BenchDatabase.settleTables(dataSource);
     }
@@ -288,6 +293,42 @@ public class JdbcBenchmark {
                 }
             }
             return new ArrayList<>(owners.values());
+        }
+    }
+
+    @Benchmark
+    public List<VetWithSpecialties> manyToMany() throws SQLException {
+        return manyToMany(params.nextCityId());
+    }
+
+    List<VetWithSpecialties> manyToMany(long cityId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement("""
+                     SELECT v.id, v.first_name, v.last_name, s.id, s.name
+                     FROM vet v
+                     LEFT JOIN vet_specialty vs ON vs.vet_id = v.id
+                     LEFT JOIN specialty s ON s.id = vs.specialty_id
+                     WHERE v.city_id = ?
+                     ORDER BY v.id, s.id""")) {
+            statement.setLong(1, cityId);
+            List<VetWithSpecialties> vets = new ArrayList<>();
+            VetWithSpecialties current = null;
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    long id = resultSet.getLong(1);
+                    if (current == null || current.vet().id() != id) {
+                        current = new VetWithSpecialties(
+                                new Vet(id, resultSet.getString(2), resultSet.getString(3)), new ArrayList<>());
+                        vets.add(current);
+                    }
+                    // A vet without specialties has one row, whose specialty columns are null.
+                    long specialtyId = resultSet.getLong(4);
+                    if (!resultSet.wasNull()) {
+                        current.specialties().add(new Specialty(specialtyId, resultSet.getString(5)));
+                    }
+                }
+            }
+            return vets;
         }
     }
 

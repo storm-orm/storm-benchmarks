@@ -35,6 +35,20 @@ public final class Sanity {
                 "graphInsert returned " + graphInsert.size() + " visit ids, expected " + Dataset.GRAPH_SIZE);
     }
 
+    /**
+     * Verifies the many-to-many workload: every vet of the city is there, also the ones without a specialty, and
+     * the lists hold the specialties of all of them.
+     *
+     * @param vets the number of vets the workload returned.
+     * @param specialties the number of specialties in the lists of those vets together.
+     */
+    public static void verifyManyToMany(int vets, int specialties) {
+        require(vets == Dataset.VETS_PER_CITY,
+                "manyToMany returned " + vets + " vets, expected " + Dataset.VETS_PER_CITY);
+        require(specialties == Dataset.VET_SPECIALTIES_PER_CITY,
+                "manyToMany returned " + specialties + " specialties, expected " + Dataset.VET_SPECIALTIES_PER_CITY);
+    }
+
     private static void require(boolean condition, String message) {
         if (!condition) {
             throw new IllegalStateException("Sanity check failed: " + message);

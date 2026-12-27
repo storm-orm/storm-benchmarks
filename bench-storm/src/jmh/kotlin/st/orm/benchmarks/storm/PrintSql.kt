@@ -77,6 +77,13 @@ fun main() {
             .resultList
     }
 
+    show("manyToMany") {
+        orm.entity(Vet::class).select(VetView::class)
+            .where(Vet_.city.id eq 1L)
+            .orderBy(Vet_.id)
+            .resultList
+    }
+
     show("keyset") {
         pets.scroll(Scrollable.of(Pet_.id, Dataset.PAGE_SIZE).after(100L)).content
     }

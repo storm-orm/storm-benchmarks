@@ -51,6 +51,7 @@ open class StormBenchmark {
     lateinit var pets: EntityRepository<Pet, Long>
     lateinit var owners: EntityRepository<Owner, Long>
     lateinit var ownerCityRefs: EntityRepository<OwnerCityRef, Long>
+    lateinit var vets: EntityRepository<Vet, Long>
     lateinit var params: Params
 
     @Setup(Level.Trial)
@@ -61,10 +62,12 @@ open class StormBenchmark {
         pets = orm.entity(Pet::class)
         owners = orm.entity(Owner::class)
         ownerCityRefs = orm.entity(OwnerCityRef::class)
+        vets = orm.entity(Vet::class)
         params = Params()
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(),
             selectedColumns(), batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(),
             graphInsert())
+        manyToMany().let { vets -> Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size }) }
         BenchDatabase.resetInsertedRows(dataSource)
         BenchDatabase.settleTables(dataSource)
     }
@@ -129,6 +132,14 @@ open class StormBenchmark {
     fun objectGraph(cityId: Long) = owners.select(OwnerView::class)
         .where(Owner_.city.id eq cityId)
         .orderBy(Owner_.id)
+        .resultList
+
+    @Benchmark
+    fun manyToMany(): List<VetView> = manyToMany(params.nextCityId())
+
+    fun manyToMany(cityId: Long) = vets.select(VetView::class)
+        .where(Vet_.city.id eq cityId)
+        .orderBy(Vet_.id)
         .resultList
 
     @Benchmark

@@ -8,6 +8,7 @@ import org.ktorm.dsl.from
 import org.ktorm.dsl.greater
 import org.ktorm.dsl.greaterEq
 import org.ktorm.dsl.innerJoin
+import org.ktorm.dsl.leftJoin
 import org.ktorm.dsl.lessEq
 import org.ktorm.dsl.map
 import org.ktorm.dsl.orderBy
@@ -77,6 +78,7 @@ open class KtormBenchmark {
             selectedColumns(), batchInsert(), updateById(), objectGraph(),
             keyset(), dynamic(), multiStatement(), graphInsert(),
         )
+        manyToMany().let { vets -> Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size }) }
         BenchDatabase.resetInsertedRows(dataSource)
         BenchDatabase.settleTables(dataSource)
     }
@@ -156,6 +158,20 @@ open class KtormBenchmark {
         .map { Pets.createEntity(it) }
         .groupBy { it.owner.id }
         .map { (_, pets) -> OwnerWithPets(pets.first().owner, pets) }
+
+    @Benchmark
+    fun manyToMany(): List<VetWithSpecialties> = manyToMany(params.nextCityId())
+
+    fun manyToMany(cityId: Long) = database.from(Vets)
+        .leftJoin(VetSpecialties, on = VetSpecialties.vetId eq Vets.id)
+        .leftJoin(Specialties, on = Specialties.id eq VetSpecialties.specialtyId)
+        .select()
+        .where { Vets.cityId eq cityId }
+        .orderBy(Vets.id.asc())
+        // A vet without specialties has one row, whose specialty columns are null.
+        .map { row -> Vets.createEntity(row) to row[Specialties.id]?.let { Specialties.createEntity(row) } }
+        .groupBy { (vet, _) -> vet.id }
+        .map { (_, rows) -> VetWithSpecialties(rows.first().first, rows.mapNotNull { it.second }) }
 
     @Benchmark
     fun keyset(): List<Pet> = keyset(params.nextKeysetCursor())

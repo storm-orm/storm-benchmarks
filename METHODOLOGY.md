@@ -140,7 +140,9 @@ the literal scroll limit, the write-set dependency ordering) are defaults, not s
 ## Schema and dataset
 
 PetClinic-style domain: `city` (100 rows), `owner` (5,000; 50 per city), `pet_type` (6),
-`pet` (10,000; 2 per owner), `visit` (30,000; 3 per pet). All foreign keys are indexed.
+`pet` (10,000; 2 per owner), `visit` (30,000; 3 per pet), `vet` (5,000; 50 per city),
+`specialty` (20) and the join table `vet_specialty` (7,300; none to three per vet, 73 per
+city), whose primary key is its two foreign keys. All foreign keys are indexed.
 Data is generated from the row index alone (`bench-common`), so every run and every library
 sees identical bytes. Seeded ids start at 1; the `visit` sequence starts at 1,000,000 so
 rows written by the insert workload can be removed between iterations without touching seed
@@ -237,11 +239,30 @@ loads the pets with a batched query (2 queries), Exposed DAO `with(...)` eager l
 queries), and Exposed (DSL) and Ktorm one join grouped in memory (Ktorm queries the pet side
 joined to owner and city and groups by owner, as its docs show for one-to-many, which it does
 not model as an entity property). Storm can read the list in the statement of the owners as well
-(`@Joined`); for the 50 owners of this workload its default, the batched query, is the faster of
-the two. The JDBC baseline reads the owners with their city and then all their pets (2 queries),
+(`joined = true` on `@Through`); for the 50 owners of this workload its default, the batched query,
+is the faster of the two. The JDBC baseline reads the owners with their city and then all their pets (2 queries),
 the fastest technique in the suite without JSON.
 This workload compares each library's sanctioned answer to the N+1 problem, not a naive
 lazy loop.
+
+### manyToMany
+
+Load the 50 vets of one city in the order of their id, each with its specialties, which the
+join table `vet_specialty` connects. A vet has none to three specialties, so a quarter of the
+vets come with an empty list, and the lists of a city hold 73 specialties together. Every
+library uses its own mapping of a many-to-many relationship where it has one: Hibernate
+`@ManyToMany` with `@JoinTable` and a `left join fetch`, Jimmer `@ManyToMany` with
+`@JoinTable` and a fetcher that loads the specialties with a batched query, Exposed DAO `via`
+with `with(...)` eager loading, jOOQ `MULTISET` over the join table, and Storm a view of the
+vet with a list of specialties, read through the join table in the statement of the vets
+(`joined = true` on `@Through`, 1 query), since the vets are few and their lists short.
+Exposed (DSL) and Ktorm have no mapping for
+it and read one left join over the three tables that is grouped in memory. The JDBC baseline
+reads the same left join and groups the rows as it reads them (1 query), which is the
+fastest technique for lists this short: a second query costs more than the vet columns that
+the join repeats.
+The vets are read without their city, which only selects them. The lists are in the order each
+library returns them.
 
 ### batchInsert
 

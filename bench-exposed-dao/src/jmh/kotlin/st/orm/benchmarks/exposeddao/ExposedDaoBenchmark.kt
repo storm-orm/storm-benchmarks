@@ -63,6 +63,7 @@ open class ExposedDaoBenchmark {
             selectedColumns(), batchInsert(), updateById(), objectGraph(),
             keyset(), dynamic(), multiStatement(), graphInsert(),
         )
+        manyToMany().let { vets -> Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size }) }
         BenchDatabase.resetInsertedRows(dataSource)
         BenchDatabase.settleTables(dataSource)
     }
@@ -139,6 +140,21 @@ open class ExposedDaoBenchmark {
             .map { dao ->
                 val owner = dao.toOwner()
                 OwnerWithPets(owner, dao.pets.map { it.toPet(owner) })
+            }
+    }
+
+    @Benchmark
+    fun manyToMany(): List<VetWithSpecialties> = manyToMany(params.nextCityId())
+
+    fun manyToMany(cityId: Long) = transaction(database) {
+        VetDao.find { Vets.cityId eq cityId }
+            .orderBy(Vets.id to SortOrder.ASC)
+            .with(VetDao::specialties)
+            .map { dao ->
+                VetWithSpecialties(
+                    Vet(dao.id.value, dao.firstName, dao.lastName),
+                    dao.specialties.map { Specialty(it.id.value, it.name) },
+                )
             }
     }
 
