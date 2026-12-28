@@ -1,8 +1,5 @@
 package st.orm.benchmarks.storm
 
-import st.orm.DbTable
-import st.orm.DynamicUpdate
-import st.orm.UpdateMode
 import st.orm.Entity
 import st.orm.FK
 import st.orm.GenerationStrategy.NONE
@@ -19,21 +16,6 @@ data class City(
 ) : Entity<Long>
 
 data class Owner(
-    @PK val id: Long = 0,
-    val firstName: String,
-    val lastName: String,
-    val address: String,
-    val telephone: String,
-    @FK val city: City,
-) : Entity<Long>
-
-/**
- * Owner shape for the update workload: the city is a lazy [Ref], mirroring the lazy associations the other
- * libraries declare on their entities. The eager [Owner] aggregate is exercised by the read workloads.
- */
-@DbTable("owner")
-@DynamicUpdate(UpdateMode.FIELD)
-data class OwnerCityRef(
     @PK val id: Long = 0,
     val firstName: String,
     val lastName: String,

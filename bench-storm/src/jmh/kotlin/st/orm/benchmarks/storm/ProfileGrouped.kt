@@ -24,16 +24,21 @@ fun main() {
     val iterations = 1500
 
     measure("where(city), resultList", iterations) { i ->
-        pets.select().where(Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong()).resultList
+        pets.select()
+            .fetch(Pet_.owner.city)
+            .where(Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong())
+            .resultList
     }
     measure("where(city), orderBy(owner), resultList", iterations) { i ->
         pets.select()
+            .fetch(Pet_.owner.city)
             .where(Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong())
             .orderBy(Pet_.owner)
             .resultList
     }
     measure("where(city), orderBy(owner), grouped", iterations) { i ->
         pets.select()
+            .fetch(Pet_.owner.city)
             .where(Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong())
             .orderBy(Pet_.owner)
             .resultGroupedBy(Pet_.owner)

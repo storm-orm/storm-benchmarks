@@ -3,9 +3,7 @@
 
 Rule: non-blank, non-comment, non-import, non-package source lines. Queries = the benchmark
 workload class, without the @Benchmark methods, which only hand the parameters of a run to the
-queries; Models = the entity or table definition files. Purpose-built shapes defined to
-speed a workload (fairness rule 3) move from the model count to the query count of the library
-that declares them; the manifest below names them explicitly. Result types shared by every
+queries; Models = the entity or table definition files. Result types shared by every
 implementation live in bench-common and appear in neither count. Generated code (Storm's
 metamodel, jOOQ's table classes) is not in these files to begin with.
 
@@ -49,13 +47,6 @@ MODEL_FILES = {
     ],
 }
 
-# Purpose-built workload shapes (fairness rule 3): (library, defining file, first line, last line
-# matcher). Their countable lines move from the model count to the query count.
-QUERY_SHAPES = [
-    ("storm", "bench-storm/src/main/kotlin/st/orm/benchmarks/storm/Entities.kt",
-     "@DbTable(\"owner\")", ") : Entity<Long>"),
-]
-
 
 def countable(path):
     lines, in_block = [], False
@@ -92,27 +83,11 @@ def without_benchmark_methods(lines):
     return kept
 
 
-def shape_lines(library, path):
-    total = 0
-    for lib, shape_path, first, last in QUERY_SHAPES:
-        if lib != library or shape_path != path:
-            continue
-        lines = countable(path)
-        start = next(i for i, l in enumerate(lines) if l.strip() == first)
-        end = next(i for i in range(start, len(lines)) if lines[i].strip().endswith(last))
-        total += end - start + 1
-    return total
-
-
 def main():
     print(f"{'library':11} {'queries':>7} {'model':>6}")
     for library, query_file in QUERY_FILES.items():
         queries = len(without_benchmark_methods(countable(query_file)))
-        model = 0
-        for path in MODEL_FILES.get(library, []):
-            moved = shape_lines(library, path)
-            model += len(countable(path)) - moved
-            queries += moved
+        model = sum(len(countable(path)) for path in MODEL_FILES.get(library, []))
         print(f"{library:11} {queries:7} {model if library in MODEL_FILES else '-':>6}")
 
 

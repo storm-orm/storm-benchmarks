@@ -35,7 +35,7 @@ fun main() {
             lastName = Dataset.lastName(seed),
             address = Dataset.address(seed),
             telephone = Dataset.telephone(seed),
-            city = City(id = graph.cityId, name = ""),
+            city = refById<City>(graph.cityId),
         )
         val pet = Pet(
             name = Dataset.petName(seed),

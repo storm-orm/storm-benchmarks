@@ -34,7 +34,8 @@ import javax.sql.DataSource
 /**
  * Storm using its idiomatic Kotlin API: repositories, the metamodel select
  * DSL, SQL templates for the selected columns, a view with a list for the object graph, and the ambient transaction API.
- * Entity graphs (pet with owner and city) load in a single auto-joined query.
+ * A pet loads its owner in the same statement, and a query that needs the city of the owner fetches it in that
+ * statement as well.
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
@@ -50,7 +51,6 @@ open class StormBenchmark {
     lateinit var visits: EntityRepository<Visit, Long>
     lateinit var pets: EntityRepository<Pet, Long>
     lateinit var owners: EntityRepository<Owner, Long>
-    lateinit var ownerCityRefs: EntityRepository<OwnerCityRef, Long>
     lateinit var vets: EntityRepository<Vet, Long>
     lateinit var params: Params
 
@@ -61,7 +61,6 @@ open class StormBenchmark {
         visits = orm.entity(Visit::class)
         pets = orm.entity(Pet::class)
         owners = orm.entity(Owner::class)
-        ownerCityRefs = orm.entity(OwnerCityRef::class)
         vets = orm.entity(Vet::class)
         params = Params()
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(),
@@ -91,15 +90,17 @@ open class StormBenchmark {
     @Benchmark
     fun joinWithMapping1000(): List<Pet> = joinWithMapping(params.nextWindowBase(1000), 1000)
 
-    fun joinWithMapping(base: Long, rows: Int) =
-        pets.findAll((Pet_.id greater base) and (Pet_.id lessEq base + rows))
+    fun joinWithMapping(base: Long, rows: Int) = pets.select()
+        .fetch(Pet_.owner.city)
+        .where((Pet_.id greater base) and (Pet_.id lessEq base + rows))
+        .resultList
 
     @Benchmark
-    fun updateById(): OwnerCityRef = updateById(params.nextOwnerId())
+    fun updateById(): Owner = updateById(params.nextOwnerId())
 
     fun updateById(id: Long) = transactionBlocking {
-        val owner = ownerCityRefs.getById(id)
-        owner.copy(telephone = Params.toggleTelephone(owner.telephone)).also { ownerCityRefs.update(it) }
+        val owner = owners.getById(id)
+        owner.copy(telephone = Params.toggleTelephone(owner.telephone)).also { owners.update(it) }
     }
 
     data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
@@ -149,8 +150,10 @@ open class StormBenchmark {
 
     // Scroll (keyset) pagination: the request states the key and the page size, the position
     // seeks past the cursor.
-    fun keyset(cursor: Long) =
-        pets.scroll(Scrollable.of(Pet_.id, Dataset.PAGE_SIZE).after(cursor)).content
+    fun keyset(cursor: Long) = pets.select()
+        .fetch(Pet_.owner.city)
+        .scroll(Scrollable.of(Pet_.id, Dataset.PAGE_SIZE).after(cursor))
+        .content
 
     @Benchmark
     fun dynamic(): List<PetRow> = dynamic(params.nextDynamicFilter())
@@ -192,7 +195,7 @@ open class StormBenchmark {
                 lastName = Dataset.lastName(seed),
                 address = Dataset.address(seed),
                 telephone = Dataset.telephone(seed),
-                city = City(id = graph.cityId, name = ""),
+                city = refById<City>(graph.cityId),
             )
             val pet = Pet(
                 name = Dataset.petName(seed),

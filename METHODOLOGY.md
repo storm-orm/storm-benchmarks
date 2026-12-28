@@ -66,12 +66,8 @@ Exact dependency versions are pinned in `gradle/libs.versions.toml`.
    (`bench-hibernate/src/lombok`), which is compiled and not measured.
    The queries of Hibernate, jOOQ, Jimmer and JDBC are also there in Kotlin (`kotlin-forms`): a test runs them with
    the checks of the suite, and they are not measured.
-3. A library may define a purpose-built entity shape for a workload on top of its regular
-   entity for that type (a lazy read shape of the owner table, for example), held to the
-   tests of rule 2: documented features, recommended practice, no semantic penalty for the
-   workload. Because such a shape exists to speed a query, its lines count as query code
-   rather than model code wherever lines of code are compared. A type that any query on the
-   table can return, such as an owner with its pets, counts as model code for every library
+3. Every library maps a table with one entity, which all workloads use. A type that any query on
+   the table can return, such as an owner with its pets, counts as model code for every library
    that declares one. The row of a query that selects its own columns, `PetRow`, maps no table:
    it is declared next to that query and counts as query code.
 4. Libraries are free to use their natural mechanism for a workload. Hibernate uses
@@ -80,7 +76,7 @@ Exact dependency versions are pinned in `gradle/libs.versions.toml`.
    queries, and Storm joins the references and loads a list with one batched query. The JDBC
    baseline takes the technique of the fastest of them in plain SQL, without the JSON of
    `MULTISET`. Query counts therefore differ per library; they are listed per workload below.
-5. Applications of rules 2 and 3 are tracked in the table below and noted with the workloads they
+5. Applications of rule 2 are tracked in the table below and noted with the workloads they
    touch.
 6. Result shapes are equivalent across libraries per workload: the same rows, the same
    materialized fields. A sanity check runs every workload once per trial and fails the
@@ -88,14 +84,14 @@ Exact dependency versions are pinned in `gradle/libs.versions.toml`.
 
 ### Optimizations applied
 
-Every entry passes the three tests of rule 2. Storm's row is listed for symmetry: it runs
-unconfigured (`ORMTemplate.of(dataSource)`), and its fast paths (multi-row RETURNING batches,
-the literal scroll limit, the write-set dependency ordering) are defaults, not settings.
+Every entry passes the three tests of rule 2. Storm has no row: it runs unconfigured
+(`ORMTemplate.of(dataSource)`) with the `storm-postgresql` dialect module, and its fast paths
+(updates of the changed columns, multi-row RETURNING batches, the literal scroll limit, the
+write-set dependency ordering) are defaults, not settings.
 
 | Scope | Optimization | Effect |
 |---|---|---|
 | Everyone | Sequence-fed primary keys on the insert-target tables | No library loses JDBC batching to an identity column; Hibernate's pooled generator (`allocationSize = 50`) allocates ids client-side. |
-| Storm | `@DynamicUpdate(UpdateMode.FIELD)` on the update-workload entity | Writes only the changed column. Storm's only opt-in besides the `storm-postgresql` dialect module. |
 | Hibernate | `@DynamicUpdate` on the owner entity | Writes only the changed column. |
 | Hibernate | HQL `limit 20`, a literal | PostgreSQL caches the generic plan for the keyset join instead of replanning it per call. |
 | jOOQ | `limit(DSL.inline(20))` | The same plan-cache effect on the keyset query. |
@@ -292,22 +288,20 @@ change. This matters for fairness: libraries with change detection silently skip
 value equals the current one, and a generated value sequence repeats across JMH forks, which would turn the
 second fork into a read-only benchmark for those libraries.
 
-Every implementation issues a single UPDATE against the row just read: Storm and Hibernate annotate the owner
-entity with their respective `@DynamicUpdate` options (the documented setting for write-heavy entities), jOOQ's
-`UpdatableRecord.store()`, Exposed DAO's flush, and Ktorm's `flushChanges()` track changed fields and write only
-the changed column, and the JDBC and Exposed (DSL) implementations update the single column explicitly. Jimmer
+Every implementation issues a single UPDATE against the row just read: Hibernate annotates the owner entity with
+its `@DynamicUpdate` option (the documented setting for write-heavy entities), Storm's repository update, jOOQ's
+`UpdatableRecord.store()`, Exposed DAO's flush, and Ktorm's `flushChanges()` write only the changed column by
+default, and the JDBC and Exposed (DSL) implementations update the single column explicitly. Jimmer
 writes the properties that are set on the object it saves, so its implementation saves an object with only the id
 and the telephone, the partial update its documentation shows. This workload exercises each library's change
 detection: Hibernate flushes via snapshot-based dirty checking, jOOQ's `UpdatableRecord.store()` updates
 changed fields, Exposed DAO flushes tracked field writes at commit, Ktorm's `flushChanges()` writes only the
 properties modified on the entity, Jimmer saves a partial object with `UPDATE_ONLY`, Storm updates an
 immutable copy through its repository, Exposed (DSL) and JDBC issue an explicit UPDATE after the read. Every
-implementation reads the owner in a lazy-association shape: the JPA-style
-libraries declare `FetchType.LAZY` (or are lazy by design), Storm expresses the same fetch decision with a
-dedicated record mapping the owner table whose city is a `Ref` foreign key, its equivalent of a lazy
-association, and Ktorm reads the owner with `withReferences = false` so the city reference is not joined.
-Storm's eager aggregate shape, which joins the city on every read, is exercised by the read
-workloads instead.
+implementation reads the owner without its city: the JPA-style libraries declare `FetchType.LAZY` (or are
+lazy by design), Storm declares the city of the owner as a `Ref`, which the workloads that need the city load
+with `fetch(...)` in their query, and Ktorm reads the owner with `withReferences = false` so the city reference
+is not joined.
 
 ### multiStatement
 
@@ -321,9 +315,10 @@ Exposed (DSL) and Storm read the
 generated id out of the insert result — Storm through `insertAndFetchId` — and update by it. So
 the workload is two statements (insert, update), with no separate read-back. The updates differ
 in width: Storm and Hibernate write every column of the visit row, JDBC, jOOQ, Exposed
-(DSL and DAO), Ktorm and Jimmer write only `description`. That is each library's default write semantics
-here — the `@DynamicUpdate` opt-ins under [Optimizations applied](#optimizations-applied) are
-scoped to the `updateById` entity, which is the workload that measures change detection — and on
+(DSL and DAO), Ktorm and Jimmer write only `description`. Storm compares a row with what the
+transaction read, and this row was inserted and not read. The `@DynamicUpdate` option of Hibernate under
+[Optimizations applied](#optimizations-applied) is on the owner entity only, for the workload that
+measures change detection. On
 PostgreSQL an UPDATE rewrites the whole tuple either way, so the wider statement costs extra
 parameter binds rather than extra write work. Every implementation runs in an explicit
 transaction, and the inserted rows are removed in the untimed teardown between iterations, like
@@ -337,7 +332,7 @@ before pets before visits) and require the generated parent keys to reach the ch
 workload measures how a library handles dependency-ordered bulk writes with key propagation, and
 whether the ordering is the ORM's job or the caller's. Storm, Hibernate and Jimmer let the ORM do it:
 Storm passes only the visits to `writeSet().insertAndFetch(...)`, whose insertion closure
-discovers the unsaved pets and owners through the visits' refs and writes one batch per type per
+discovers the unsaved pets and owners through the visits and writes one batch per type per
 dependency level; Hibernate builds the object graph and `persist`s each owner root, letting
 cascade persist plus `ORDER_INSERTS` order and batch the inserts; Jimmer saves the visits in one
 command, which inserts the pets and owners they point to first. The others order it in the

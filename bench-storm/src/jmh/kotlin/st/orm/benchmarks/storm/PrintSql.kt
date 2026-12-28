@@ -28,7 +28,6 @@ fun main() {
     val visits = orm.entity(Visit::class)
     val pets = orm.entity(Pet::class)
     val owners = orm.entity(Owner::class)
-    val ownerCityRefs = orm.entity(OwnerCityRef::class)
 
     fun show(label: String, block: () -> Any?) {
         println("=== $label ===")
@@ -42,7 +41,10 @@ fun main() {
     }
 
     show("joinWithMapping") {
-        pets.findAll((Pet_.id greater 0L) and (Pet_.id lessEq 100L))
+        pets.select()
+            .fetch(Pet_.owner.city)
+            .where((Pet_.id greater 0L) and (Pet_.id lessEq 100L))
+            .resultList
     }
 
     show("selectedColumns") {
@@ -66,8 +68,8 @@ fun main() {
 
     show("updateById") {
         transactionBlocking {
-            val owner = ownerCityRefs.getById(1L)
-            ownerCityRefs.update(owner.copy(telephone = "5550000000"))
+            val owner = owners.getById(1L)
+            owners.update(owner.copy(telephone = "5550000000"))
         }
     }
 
@@ -86,7 +88,10 @@ fun main() {
     }
 
     show("keyset") {
-        pets.scroll(Scrollable.of(Pet_.id, Dataset.PAGE_SIZE).after(100L)).content
+        pets.select()
+            .fetch(Pet_.owner.city)
+            .scroll(Scrollable.of(Pet_.id, Dataset.PAGE_SIZE).after(100L))
+            .content
     }
 
     show("dynamic (city + date + type)") {
@@ -113,7 +118,7 @@ fun main() {
                 lastName = Dataset.lastName(seed),
                 address = Dataset.address(seed),
                 telephone = Dataset.telephone(seed),
-                city = City(id = 1L, name = ""),
+                city = refById<City>(1L),
             )
             val pet = Pet(
                 name = Dataset.petName(seed),
