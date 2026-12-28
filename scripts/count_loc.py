@@ -46,7 +46,6 @@ MODEL_FILES = {
         "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Visit.java",
         "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Specialty.java",
         "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Vet.java",
-        "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/PetRow.java",
     ],
 }
 

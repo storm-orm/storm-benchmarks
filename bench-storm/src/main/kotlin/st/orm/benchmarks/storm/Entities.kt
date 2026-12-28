@@ -83,8 +83,6 @@ data class VetSpecialty(
     @FK val specialty: Ref<Specialty>,
 ) : Entity<VetSpecialtyPk>
 
-data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
-
 /** The read shape of the object graph: an owner with its city and its pets. */
 @ProjectionOf(Owner::class)
 data class OwnerView(

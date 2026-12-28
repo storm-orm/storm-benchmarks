@@ -72,7 +72,8 @@ Exact dependency versions are pinned in `gradle/libs.versions.toml`.
    workload. Because such a shape exists to speed a query, its lines count as query code
    rather than model code wherever lines of code are compared. A type that any query on the
    table can return, such as an owner with its pets, counts as model code for every library
-   that declares one.
+   that declares one. The row of a query that selects its own columns, `PetRow`, maps no table:
+   it is declared next to that query and counts as query code.
 4. Libraries are free to use their natural mechanism for a workload. Hibernate uses
    `join fetch`, jOOQ uses `MULTISET`, Jimmer uses object fetchers that join the references
    and load a collection with one batched query, Exposed DAO loads references with batched

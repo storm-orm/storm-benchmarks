@@ -5,6 +5,7 @@ import st.orm.benchmarks.common.Dataset
 import st.orm.benchmarks.common.Params
 import st.orm.Ref
 import st.orm.Scrollable
+import st.orm.benchmarks.storm.StormBenchmark.PetRow
 import st.orm.core.template.SqlInterceptor
 import st.orm.template.ORMTemplate
 import st.orm.template.and

@@ -133,6 +133,8 @@ public class HibernateBenchmark {
         });
     }
 
+    public record PetRow(String petName, String ownerLastName, String cityName) {}
+
     @Benchmark
     public List<PetRow> selectedColumns() {
         return selectedColumns(params.nextCityId());

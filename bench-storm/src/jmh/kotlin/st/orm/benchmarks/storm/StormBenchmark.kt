@@ -102,6 +102,8 @@ open class StormBenchmark {
         owner.copy(telephone = Params.toggleTelephone(owner.telephone)).also { ownerCityRefs.update(it) }
     }
 
+    data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
+
     @Benchmark
     fun selectedColumns(): List<PetRow> = selectedColumns(params.nextCityId())
 

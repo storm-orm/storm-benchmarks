@@ -83,8 +83,6 @@ class Visit(
     var id: Long? = null
 }
 
-data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
-
 @Entity
 class Specialty(
     var name: String,

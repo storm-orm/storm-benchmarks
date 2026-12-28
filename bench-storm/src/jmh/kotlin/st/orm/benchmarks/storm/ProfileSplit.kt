@@ -6,6 +6,7 @@ import st.orm.template.ORMTemplate
 import st.orm.template.eq
 import st.orm.template.selectFrom
 import java.time.LocalDate
+import st.orm.benchmarks.storm.StormBenchmark.PetRow
 
 /**
  * Splits Storm's per-query cost into build (SQL generation) versus execution plus hydration,

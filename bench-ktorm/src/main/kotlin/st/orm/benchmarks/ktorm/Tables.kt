@@ -115,8 +115,6 @@ object VetSpecialties : Table<Nothing>("vet_specialty") {
     val specialtyId = long("specialty_id")
 }
 
-data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
-
 data class OwnerWithPets(val owner: Owner, val pets: List<Pet>)
 
 data class VetWithSpecialties(val vet: Vet, val specialties: List<Specialty>)

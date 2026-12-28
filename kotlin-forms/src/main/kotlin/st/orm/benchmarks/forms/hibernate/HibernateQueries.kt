@@ -20,6 +20,8 @@ class HibernateQueries(private val sessionFactory: SessionFactory) {
             .resultList
     }
 
+    data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
+
     fun selectedColumns(cityId: Long) = sessionFactory.fromSession { session ->
         session.createSelectionQuery(
             "select p.name, o.lastName, c.name from Pet p join p.owner o join o.city c where c.id = :cityId",

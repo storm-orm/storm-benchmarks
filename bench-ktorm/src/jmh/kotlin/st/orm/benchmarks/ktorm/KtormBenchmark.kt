@@ -120,6 +120,8 @@ open class KtormBenchmark {
         telephone
     }
 
+    data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
+
     @Benchmark
     fun selectedColumns(): List<PetRow> = selectedColumns(params.nextCityId())
 

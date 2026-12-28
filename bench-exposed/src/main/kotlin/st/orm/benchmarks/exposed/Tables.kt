@@ -89,8 +89,6 @@ data class Visit(
     val description: String,
 )
 
-data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
-
 data class OwnerWithPets(val owner: Owner, val pets: List<Pet>)
 
 data class Specialty(val id: Long, val name: String)
