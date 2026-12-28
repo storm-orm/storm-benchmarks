@@ -7,7 +7,6 @@ import st.orm.Entity
 import st.orm.FK
 import st.orm.GenerationStrategy.NONE
 import st.orm.PK
-import st.orm.Persist
 import st.orm.Projection
 import st.orm.ProjectionOf
 import st.orm.Ref
@@ -80,8 +79,8 @@ data class VetSpecialtyPk(val vetId: Long, val specialtyId: Long)
 /** The coupling table between vets and specialties: its primary key is its two foreign keys. */
 data class VetSpecialty(
     @PK(generation = NONE) val id: VetSpecialtyPk,
-    @FK @Persist(insertable = false, updatable = false) val vet: Ref<Vet>,
-    @FK @Persist(insertable = false, updatable = false) val specialty: Ref<Specialty>,
+    @FK val vet: Ref<Vet>,
+    @FK val specialty: Ref<Specialty>,
 ) : Entity<VetSpecialtyPk>
 
 data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
