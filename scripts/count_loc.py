@@ -3,9 +3,9 @@
 
 Rule: non-blank, non-comment, non-import, non-package source lines. Queries = the benchmark
 workload class, without the @Benchmark methods, which only hand the parameters of a run to the
-queries; Models = the entity or table definition files. Result types shared by every
-implementation live in bench-common and appear in neither count. Generated code (Storm's
-metamodel, jOOQ's table classes) is not in these files to begin with.
+queries, and without the checks of the set-up; Models = the entity or table definition files.
+Result types shared by every implementation live in bench-common and appear in neither count.
+Generated code (Storm's metamodel, jOOQ's table classes) is not in these files to begin with.
 
 Usage: scripts/count_loc.py
 """
@@ -83,10 +83,21 @@ def without_benchmark_methods(lines):
     return kept
 
 
+def without_checks(lines):
+    """Drops each statement that checks a result: the lines from the call to Sanity up to its closing parenthesis."""
+    kept, depth = [], 0
+    for line in lines:
+        if depth == 0 and "Sanity." not in line:
+            kept.append(line)
+            continue
+        depth += line.count("(") - line.count(")")
+    return kept
+
+
 def main():
     print(f"{'library':11} {'queries':>7} {'model':>6}")
     for library, query_file in QUERY_FILES.items():
-        queries = len(without_benchmark_methods(countable(query_file)))
+        queries = len(without_checks(without_benchmark_methods(countable(query_file))))
         model = sum(len(countable(path)) for path in MODEL_FILES.get(library, []))
         print(f"{library:11} {queries:7} {model if library in MODEL_FILES else '-':>6}")
 
