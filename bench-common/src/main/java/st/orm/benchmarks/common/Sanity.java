@@ -1,6 +1,8 @@
 package st.orm.benchmarks.common;
 
 import java.util.List;
+import java.util.function.Function;
+import java.util.function.ToLongFunction;
 
 /**
  * Result-shape assertions run once per trial before measurement starts. A
@@ -9,9 +11,20 @@ import java.util.List;
  */
 public final class Sanity {
 
-    public static void verify(Object singleRow, List<?> joined10, List<?> joined100, List<?> joined1000,
-                              List<?> projected, List<?> inserted, Object updated, List<?> graph,
-                              List<?> keyset, List<?> dynamic, Object multiStatement, List<?> graphInsert) {
+    /**
+     * Verifies the result of every workload.
+     *
+     * <p>The type of a pet is among them: a library that leaves the column out reads less than the others.</p>
+     *
+     * @param typeIdOf returns the id of the type of a pet.
+     * @param typeIdsOf returns the ids of the types of the pets of an owner of the object graph.
+     * @param <P> the type of the pets.
+     * @param <O> the type of the owners with their pets.
+     */
+    public static <P, O> void verify(Object singleRow, List<P> joined10, List<P> joined100, List<P> joined1000,
+                                     List<?> projected, List<?> inserted, Object updated, List<O> graph,
+                                     List<P> keyset, List<?> dynamic, Object multiStatement, List<?> graphInsert,
+                                     ToLongFunction<P> typeIdOf, Function<O, List<Long>> typeIdsOf) {
         require(singleRow != null, "singleRowById returned no row");
         require(joined10.size() == 10, "joinWithMapping10 returned " + joined10.size() + " rows, expected 10");
         require(joined100.size() == 100, "joinWithMapping100 returned " + joined100.size() + " rows, expected 100");
@@ -33,6 +46,13 @@ public final class Sanity {
         // that pet's new owner, were inserted first, so a full-size list proves every graph committed.
         require(graphInsert.size() == Dataset.GRAPH_SIZE,
                 "graphInsert returned " + graphInsert.size() + " visit ids, expected " + Dataset.GRAPH_SIZE);
+        verifyTypes("joinWithMapping10", joined10, typeIdOf);
+        verifyTypes("joinWithMapping100", joined100, typeIdOf);
+        verifyTypes("joinWithMapping1000", joined1000, typeIdOf);
+        verifyTypes("keyset", keyset, typeIdOf);
+        for (O owner : graph) {
+            verifyTypes("objectGraph", typeIdsOf.apply(owner), typeId -> typeId);
+        }
     }
 
     /**
@@ -47,6 +67,13 @@ public final class Sanity {
                 "manyToMany returned " + vets + " vets, expected " + Dataset.VETS_PER_CITY);
         require(specialties == Dataset.VET_SPECIALTIES_PER_CITY,
                 "manyToMany returned " + specialties + " specialties, expected " + Dataset.VET_SPECIALTIES_PER_CITY);
+    }
+
+    private static <P> void verifyTypes(String workload, List<P> pets, ToLongFunction<P> typeIdOf) {
+        for (P pet : pets) {
+            long typeId = typeIdOf.applyAsLong(pet);
+            require(typeId >= 1 && typeId <= Dataset.PET_TYPES, workload + " returned a pet with type " + typeId);
+        }
     }
 
     private static void require(boolean condition, String message) {

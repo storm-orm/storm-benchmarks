@@ -60,6 +60,7 @@ class KotlinFormsTest {
                         selectedColumns(params.nextCityId()), batchInsert(params.nextBatchBase()), updateById(params.nextOwnerId()),
                         objectGraph(params.nextCityId()), keyset(params.nextKeysetCursor()), dynamic(params.nextDynamicFilter()),
                         multiStatement(params.nextMultiPetId()), graphInsert(params.nextGraphInserts()),
+                        { it.type.id!! }, { owner -> owner.pets.map { it.type.id!! } },
                     )
                     manyToMany(params.nextCityId()).let { vets ->
                         Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size })
@@ -78,6 +79,7 @@ class KotlinFormsTest {
             selectedColumns(params.nextCityId()), batchInsert(params.nextBatchBase()), updateById(params.nextOwnerId()),
             objectGraph(params.nextCityId()), keyset(params.nextKeysetCursor()), dynamic(params.nextDynamicFilter()),
             multiStatement(params.nextMultiPetId()), graphInsert(params.nextGraphInserts()),
+            { it.typeId }, { owner -> owner.pets.map { it.typeId } },
         )
         manyToMany(params.nextCityId()).let { vets ->
             Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size })
@@ -100,6 +102,7 @@ class KotlinFormsTest {
                 selectedColumns(params.nextCityId()), batchInsert(params.nextBatchBase()), updateById(params.nextOwnerId()),
                 objectGraph(params.nextCityId()), keyset(params.nextKeysetCursor()), dynamic(params.nextDynamicFilter()),
                 multiStatement(params.nextMultiPetId()), graphInsert(params.nextGraphInserts()),
+                { it.type.id }, { owner -> owner.pets.map { it.type.id } },
             )
             manyToMany(params.nextCityId()).let { vets ->
                 Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size })
@@ -117,6 +120,7 @@ class KotlinFormsTest {
             selectedColumns(params.nextCityId()), batchInsert(params.nextBatchBase()), updateById(params.nextOwnerId()),
             objectGraph(params.nextCityId()), keyset(params.nextKeysetCursor()), dynamic(params.nextDynamicFilter()),
             multiStatement(params.nextMultiPetId()), graphInsert(params.nextGraphInserts()),
+            { it.typeId }, { owner -> owner.pets.map { it.typeId } },
         )
         manyToMany(params.nextCityId()).let { vets ->
             Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size })

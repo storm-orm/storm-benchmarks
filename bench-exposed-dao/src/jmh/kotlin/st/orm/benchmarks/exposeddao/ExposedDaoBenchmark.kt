@@ -62,6 +62,7 @@ open class ExposedDaoBenchmark {
             singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(),
             selectedColumns(), batchInsert(), updateById(), objectGraph(),
             keyset(), dynamic(), multiStatement(), graphInsert(),
+            Pet::typeId, { owner -> owner.pets.map { it.typeId } },
         )
         manyToMany().let { vets -> Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size }) }
         BenchDatabase.resetInsertedRows(dataSource)

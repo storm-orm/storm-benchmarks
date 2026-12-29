@@ -19,6 +19,7 @@ class JimmerQueries(private val sqlClient: KSqlClient) {
 
     private val petFetcher = newFetcher(Pet::class).by {
         allScalarFields()
+        type()
         owner(ReferenceFetchType.JOIN_ALWAYS) {
             allScalarFields()
             city(ReferenceFetchType.JOIN_ALWAYS) { allScalarFields() }
@@ -58,7 +59,10 @@ class JimmerQueries(private val sqlClient: KSqlClient) {
         select(table.fetchBy {
             allScalarFields()
             city(ReferenceFetchType.JOIN_ALWAYS) { allScalarFields() }
-            pets { allScalarFields() }
+            pets {
+                allScalarFields()
+                type()
+            }
         })
     }.execute()
 

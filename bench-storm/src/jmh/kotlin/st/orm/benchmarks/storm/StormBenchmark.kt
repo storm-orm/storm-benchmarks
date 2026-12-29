@@ -65,7 +65,7 @@ open class StormBenchmark {
         params = Params()
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(),
             selectedColumns(), batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(),
-            graphInsert())
+            graphInsert(), { it.type.id() as Long }, { owner -> owner.pets.map { it.type.id() as Long } })
         manyToMany().let { vets -> Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size }) }
         BenchDatabase.resetInsertedRows(dataSource)
         BenchDatabase.settleTables(dataSource)

@@ -48,6 +48,7 @@ public class JimmerBenchmark {
 
     private static final Fetcher<Pet> PET_WITH_OWNER = Fetchers.PET_FETCHER
             .allScalarFields()
+            .type()
             .owner(ReferenceFetchType.JOIN_ALWAYS, Fetchers.OWNER_FETCHER
                     .allScalarFields()
                     .city(ReferenceFetchType.JOIN_ALWAYS, Fetchers.CITY_FETCHER.allScalarFields()));
@@ -70,7 +71,9 @@ public class JimmerBenchmark {
                 .build();
         params = new Params();
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
-                batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
+                batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert(),
+                pet -> pet.type().id(),
+                owner -> owner.pets().stream().map(pet -> pet.type().id()).toList());
         List<Vet> vets = manyToMany();
         Sanity.verifyManyToMany(vets.size(), vets.stream().mapToInt(vet -> vet.specialties().size()).sum());
         BenchDatabase.resetInsertedRows(dataSource);
@@ -177,7 +180,7 @@ public class JimmerBenchmark {
                         Fetchers.OWNER_FETCHER
                                 .allScalarFields()
                                 .city(ReferenceFetchType.JOIN_ALWAYS, Fetchers.CITY_FETCHER.allScalarFields())
-                                .pets(Fetchers.PET_FETCHER.allScalarFields())))
+                                .pets(Fetchers.PET_FETCHER.allScalarFields().type())))
                 .execute();
     }
 

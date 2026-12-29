@@ -5,6 +5,7 @@ import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.model.naming.PhysicalNamingStrategySnakeCaseImpl;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.cfg.AvailableSettings;
+import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -68,11 +69,19 @@ public class HibernateBenchmark {
                 .buildSessionFactory();
         params = new Params();
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
-                batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
+                batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert(),
+                this::typeId, owner -> owner.getPets().stream().map(this::typeId).toList());
         List<Vet> vets = manyToMany();
         Sanity.verifyManyToMany(vets.size(), vets.stream().mapToInt(vet -> vet.getSpecialties().size()).sum());
         BenchDatabase.resetInsertedRows(dataSource);
         BenchDatabase.settleTables(dataSource);
+    }
+
+    /** Reads the type through the mapping: the entity has accessors for what the workloads use, and none reads it. */
+    private long typeId(Pet pet) {
+        PetType type = (PetType) sessionFactory.unwrap(SessionFactoryImplementor.class).getMappingMetamodel()
+                .getEntityDescriptor(Pet.class).getPropertyValue(pet, "type");
+        return type.getId();
     }
 
     @TearDown(Level.Iteration)

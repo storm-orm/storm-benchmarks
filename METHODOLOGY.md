@@ -216,6 +216,11 @@ library's mapping cost per row. Every library except Exposed DAO executes 1 join
 bindings emit left joins, equivalent here since every foreign key is non-null; Jimmer's fetcher joins the
 owner and the city). Exposed DAO follows its eager-loading model: 1 main query plus batched association queries.
 
+The type of a pet stays a reference, as the pet of a visit does in `singleRowById`, so every library reads the
+`type_id` column and holds its value. The set-up of each trial checks this for `joinWithMapping`, `keyset` and
+`objectGraph`. In results up to 2026-12-24 the Jimmer fetchers left the column out, because `allScalarFields()`
+does not include the foreign keys, so Jimmer read one column less than the others in these workloads.
+
 The per-query fixed cost can include a planning pass on every execution: with both range bounds arriving as
 bind parameters, PostgreSQL chooses between replanning each call (custom plans, a nested loop) and a cached
 generic plan (a hash join over owner and city, no planning). Verified with `PREPARE`/`EXECUTE`, the decision
