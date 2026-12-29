@@ -5,7 +5,6 @@ import st.orm.benchmarks.common.Dataset
 import st.orm.benchmarks.common.Params
 import st.orm.Ref
 import st.orm.Scrollable
-import st.orm.benchmarks.storm.StormBenchmark.PetRow
 import st.orm.core.template.SqlInterceptor
 import st.orm.template.ORMTemplate
 import st.orm.template.and
@@ -48,7 +47,7 @@ fun main() {
     }
 
     show("selectedColumns") {
-        pets.select(PetRow::class) { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
+        pets.select(PetSummary::class)
             .where(Pet_.owner.city.id eq 1L)
             .resultList
     }
@@ -95,7 +94,7 @@ fun main() {
     }
 
     show("dynamic (city + date + type)") {
-        pets.select(PetRow::class) { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
+        pets.select(PetSummary::class)
             .where(Pet_.owner.city.id eq 1L)
             .where(Pet_.birthDate greaterEq Dataset.DYNAMIC_MIN_BIRTH_DATE)
             .where(Pet_.type.id eq 1L)

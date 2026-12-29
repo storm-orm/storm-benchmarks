@@ -33,7 +33,7 @@ import javax.sql.DataSource
 
 /**
  * Storm using its idiomatic Kotlin API: repositories, the metamodel select
- * DSL, SQL templates for the selected columns, a view with a list for the object graph, and the ambient transaction API.
+ * DSL, a projection for the selected columns, a view with a list for the object graph, and the ambient transaction API.
  * A pet loads its owner in the same statement, and a query that needs the city of the owner fetches it in that
  * statement as well.
  */
@@ -103,15 +103,12 @@ open class StormBenchmark {
         owner.copy(telephone = Params.toggleTelephone(owner.telephone)).also { owners.update(it) }
     }
 
-    data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
-
     @Benchmark
-    fun selectedColumns(): List<PetRow> = selectedColumns(params.nextCityId())
+    fun selectedColumns(): List<PetSummary> = selectedColumns(params.nextCityId())
 
-    fun selectedColumns(cityId: Long) =
-        pets.select(PetRow::class) { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
-            .where(Pet_.owner.city.id eq cityId)
-            .resultList
+    fun selectedColumns(cityId: Long) = pets.select(PetSummary::class)
+        .where(Pet_.owner.city.id eq cityId)
+        .resultList
 
     @Benchmark
     fun batchInsert(): List<Long> = batchInsert(params.nextBatchBase())
@@ -156,11 +153,10 @@ open class StormBenchmark {
         .content
 
     @Benchmark
-    fun dynamic(): List<PetRow> = dynamic(params.nextDynamicFilter())
+    fun dynamic(): List<PetSummary> = dynamic(params.nextDynamicFilter())
 
-    fun dynamic(filter: Params.DynamicFilter): List<PetRow> {
-        var query = pets.select(PetRow::class) { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
-            .where(Pet_.owner.city.id eq filter.cityId)
+    fun dynamic(filter: Params.DynamicFilter): List<PetSummary> {
+        var query = pets.select(PetSummary::class).where(Pet_.owner.city.id eq filter.cityId)
         if (filter.byDate) query = query.where(Pet_.birthDate greaterEq filter.minBirthDate)
         if (filter.byType) query = query.where(Pet_.type.id eq filter.typeId)
         return query.resultList

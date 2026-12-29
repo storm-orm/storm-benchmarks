@@ -1,13 +1,14 @@
 package st.orm.benchmarks.storm
 
+import st.orm.Data
 import st.orm.Entity
 import st.orm.FK
 import st.orm.GenerationStrategy.NONE
 import st.orm.PK
+import st.orm.Projected
 import st.orm.Projection
 import st.orm.ProjectionOf
 import st.orm.Ref
-import st.orm.Through
 import java.time.LocalDate
 
 data class City(
@@ -85,6 +86,14 @@ data class PetView(
     val type: Ref<PetType>,
 ) : Projection<Long>
 
+/** A pet in one flat row, with the names of its owner and of the city its owner lives in. */
+@ProjectionOf(Pet::class)
+data class PetSummary(
+    @Projected("name") val petName: String,
+    @Projected("owner.lastName") val ownerLastName: String,
+    @Projected("owner.city.name") val cityName: String,
+) : Data
+
 /**
  * The read shape of the many-to-many workload: a vet with its specialties, read through the coupling table. The
  * lists are short and the vets few, so they are read in the statement of the vets.
@@ -94,5 +103,5 @@ data class VetView(
     val id: Long,
     val firstName: String,
     val lastName: String,
-    @Through(VetSpecialty::class, joined = true) val specialties: List<Specialty>,
+    @Projected(joined = true) val specialties: List<Specialty>,
 ) : Projection<Long>

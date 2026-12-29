@@ -20,7 +20,7 @@ are not transferable to other workloads; they compare libraries under identical 
 | Library | Language | Access style |
 |---|---|---|
 | JDBC | Java | Hand-written SQL and mapping (baseline) |
-| Storm | Kotlin | Repositories, metamodel DSL, SQL templates |
+| Storm | Kotlin | Repositories, metamodel DSL, projections |
 | Hibernate ORM | Java | JPA entities, HQL, session per operation |
 | jOOQ | Java | Generated classes, type-safe DSL |
 | Exposed | Kotlin | SQL DSL mapped to data classes |
@@ -68,8 +68,9 @@ Exact dependency versions are pinned in `gradle/libs.versions.toml`.
    the checks of the suite, and they are not measured.
 3. Every library maps a table with one entity, which all workloads use. A type that any query on
    the table can return, such as an owner with its pets, counts as model code for every library
-   that declares one. The row of a query that selects its own columns, `PetRow`, maps no table:
-   it is declared next to that query and counts as query code.
+   that declares one. Storm's `PetSummary` is such a type: it maps its three columns by their path, and
+   two queries select it. In every other library the row of these queries, `PetRow`, maps no table:
+   it is declared next to the query and counts as query code.
 4. Libraries are free to use their natural mechanism for a workload. Hibernate uses
    `join fetch`, jOOQ uses `MULTISET`, Jimmer uses object fetchers that join the references
    and load a collection with one batched query, Exposed DAO loads references with batched
@@ -167,8 +168,9 @@ Fetch one `visit` row by primary key. The `pet` foreign key stays a reference (l
 Results up to 2026-12-24 list this workload as `projection`.
 
 Same join shape, but only three columns (`pet.name`, `owner.last_name`, `city.name`)
-mapped into a flat row type. 1 query per operation for every library. The delta against
-`joinWithMapping` isolates entity-materialization cost from query cost.
+mapped into a flat row type. 1 query per operation for every library. Storm selects a projection
+that maps the three columns by their path. The delta against `joinWithMapping` isolates
+entity-materialization cost from query cost.
 
 ### keyset
 
@@ -241,7 +243,7 @@ loads the pets with a batched query (2 queries), Exposed DAO `with(...)` eager l
 queries), and Exposed (DSL) and Ktorm one join grouped in memory (Ktorm queries the pet side
 joined to owner and city and groups by owner, as its docs show for one-to-many, which it does
 not model as an entity property). Storm can read the list in the statement of the owners as well
-(`joined = true` on `@Through`); for the 50 owners of this workload its default, the batched query,
+(`@Projected(joined = true)`); for the 50 owners of this workload its default, the batched query,
 is the faster of the two. The JDBC baseline reads the owners with their city and then all their pets (2 queries),
 the fastest technique in the suite without JSON.
 This workload compares each library's sanctioned answer to the N+1 problem, not a naive
@@ -257,7 +259,7 @@ library uses its own mapping of a many-to-many relationship where it has one: Hi
 `@JoinTable` and a fetcher that loads the specialties with a batched query, Exposed DAO `via`
 with `with(...)` eager loading, jOOQ `MULTISET` over the join table, and Storm a view of the
 vet with a list of specialties, read through the join table in the statement of the vets
-(`joined = true` on `@Through`, 1 query), since the vets are few and their lists short.
+(`@Projected(joined = true)`, 1 query), since the vets are few and their lists short.
 Exposed (DSL) and Ktorm have no mapping for
 it and read one left join over the three tables that is grouped in memory. The JDBC baseline
 reads the same left join and groups the rows as it reads them (1 query), which is the

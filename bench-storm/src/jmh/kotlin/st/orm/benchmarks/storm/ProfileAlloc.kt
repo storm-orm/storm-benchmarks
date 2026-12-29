@@ -11,7 +11,6 @@ import st.orm.template.eq
 import st.orm.template.greaterEq
 import java.lang.management.ManagementFactory
 import java.time.LocalDate
-import st.orm.benchmarks.storm.StormBenchmark.PetRow
 
 /**
  * Splits the per-operation allocation of the point-read path into phases using precise per-thread
@@ -75,16 +74,16 @@ fun main() {
         predicate = predicate and (Pet_.birthDate greaterEq Dataset.DYNAMIC_MIN_BIRTH_DATE)
         predicate
     }
-    measure("dynamic: builder chain (template + predicate)", iterations) { i ->
+    measure("dynamic: builder chain (projection + predicate)", iterations) { i ->
         var predicate: PredicateBuilder<Pet, *, *> = Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong()
         predicate = predicate and (Pet_.birthDate greaterEq Dataset.DYNAMIC_MIN_BIRTH_DATE)
-        pets.select<PetRow, _, _> { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
+        pets.select(PetSummary::class)
             .where(predicate)
     }
     measure("dynamic: build only (SQL generation)", iterations) { i ->
         var predicate: PredicateBuilder<Pet, *, *> = Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong()
         predicate = predicate and (Pet_.birthDate greaterEq Dataset.DYNAMIC_MIN_BIRTH_DATE)
-        pets.select<PetRow, _, _> { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
+        pets.select(PetSummary::class)
             .where(predicate)
             .build()
     }
