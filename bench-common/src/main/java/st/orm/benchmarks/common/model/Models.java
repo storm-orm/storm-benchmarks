@@ -22,10 +22,6 @@ public final class Models {
     public record Visit(long id, long petId, LocalDate visitDate, String description) {
     }
 
-    /** Row shape of the selected columns workload. */
-    public record PetRow(String petName, String ownerLastName, String cityName) {
-    }
-
     public record Specialty(long id, String name) {
     }
 

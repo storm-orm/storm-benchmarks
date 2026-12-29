@@ -26,7 +26,6 @@ import st.orm.benchmarks.common.model.Models.City;
 import st.orm.benchmarks.common.model.Models.Owner;
 import st.orm.benchmarks.common.model.Models.OwnerWithPets;
 import st.orm.benchmarks.common.model.Models.Pet;
-import st.orm.benchmarks.common.model.Models.PetRow;
 import st.orm.benchmarks.common.model.Models.Specialty;
 import st.orm.benchmarks.common.model.Models.Vet;
 import st.orm.benchmarks.common.model.Models.VetWithSpecialties;
@@ -139,6 +138,8 @@ public class JooqBenchmark {
             return record.getId();
         });
     }
+
+    public record PetRow(String petName, String ownerLastName, String cityName) {}
 
     @Benchmark
     public List<PetRow> selectedColumns() {

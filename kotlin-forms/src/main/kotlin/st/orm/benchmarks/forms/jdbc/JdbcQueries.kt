@@ -6,7 +6,6 @@ import st.orm.benchmarks.common.model.Models.City
 import st.orm.benchmarks.common.model.Models.Owner
 import st.orm.benchmarks.common.model.Models.OwnerWithPets
 import st.orm.benchmarks.common.model.Models.Pet
-import st.orm.benchmarks.common.model.Models.PetRow
 import st.orm.benchmarks.common.model.Models.Specialty
 import st.orm.benchmarks.common.model.Models.Vet
 import st.orm.benchmarks.common.model.Models.VetWithSpecialties
@@ -53,6 +52,8 @@ class JdbcQueries(private val dataSource: DataSource) {
             statement.executeQuery().use { it.mapRows { toPet() } }
         }
     }
+
+    data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
 
     fun selectedColumns(cityId: Long) = dataSource.connection.use { connection ->
         connection.prepareStatement(

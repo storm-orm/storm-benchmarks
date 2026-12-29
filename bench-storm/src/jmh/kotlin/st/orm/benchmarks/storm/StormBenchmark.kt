@@ -17,6 +17,9 @@ import st.orm.benchmarks.common.BenchDatabase
 import st.orm.benchmarks.common.Dataset
 import st.orm.benchmarks.common.Params
 import st.orm.benchmarks.common.Sanity
+import st.orm.Data
+import st.orm.Projected
+import st.orm.ProjectionOf
 import st.orm.Ref
 import st.orm.Scrollable
 import st.orm.repository.EntityRepository
@@ -103,10 +106,18 @@ open class StormBenchmark {
         owner.copy(telephone = Params.toggleTelephone(owner.telephone)).also { owners.update(it) }
     }
 
-    @Benchmark
-    fun selectedColumns(): List<PetSummary> = selectedColumns(params.nextCityId())
+    /** A pet in one flat row, with the names of its owner and of the city its owner lives in. */
+    @ProjectionOf(Pet::class)
+    data class PetRow(
+        @Projected("name") val petName: String,
+        @Projected("owner.lastName") val ownerLastName: String,
+        @Projected("owner.city.name") val cityName: String,
+    ) : Data
 
-    fun selectedColumns(cityId: Long) = pets.select(PetSummary::class)
+    @Benchmark
+    fun selectedColumns(): List<PetRow> = selectedColumns(params.nextCityId())
+
+    fun selectedColumns(cityId: Long) = pets.select(PetRow::class)
         .where(Pet_.owner.city.id eq cityId)
         .resultList
 
@@ -153,10 +164,10 @@ open class StormBenchmark {
         .content
 
     @Benchmark
-    fun dynamic(): List<PetSummary> = dynamic(params.nextDynamicFilter())
+    fun dynamic(): List<PetRow> = dynamic(params.nextDynamicFilter())
 
-    fun dynamic(filter: Params.DynamicFilter): List<PetSummary> {
-        var query = pets.select(PetSummary::class).where(Pet_.owner.city.id eq filter.cityId)
+    fun dynamic(filter: Params.DynamicFilter): List<PetRow> {
+        var query = pets.select(PetRow::class).where(Pet_.owner.city.id eq filter.cityId)
         if (filter.byDate) query = query.where(Pet_.birthDate greaterEq filter.minBirthDate)
         if (filter.byType) query = query.where(Pet_.type.id eq filter.typeId)
         return query.resultList

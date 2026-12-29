@@ -1,6 +1,5 @@
 package st.orm.benchmarks.storm
 
-import st.orm.Data
 import st.orm.Entity
 import st.orm.FK
 import st.orm.GenerationStrategy.NONE
@@ -85,14 +84,6 @@ data class PetView(
     val birthDate: LocalDate,
     val type: Ref<PetType>,
 ) : Projection<Long>
-
-/** A pet in one flat row, with the names of its owner and of the city its owner lives in. */
-@ProjectionOf(Pet::class)
-data class PetSummary(
-    @Projected("name") val petName: String,
-    @Projected("owner.lastName") val ownerLastName: String,
-    @Projected("owner.city.name") val cityName: String,
-) : Data
 
 /**
  * The read shape of the many-to-many workload: a vet with its specialties, read through the coupling table. The

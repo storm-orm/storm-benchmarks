@@ -68,9 +68,9 @@ Exact dependency versions are pinned in `gradle/libs.versions.toml`.
    the checks of the suite, and they are not measured.
 3. Every library maps a table with one entity, which all workloads use. A type that any query on
    the table can return, such as an owner with its pets, counts as model code for every library
-   that declares one. Storm's `PetSummary` is such a type: it maps its three columns by their path, and
-   two queries select it. In every other library the row of these queries, `PetRow`, maps no table:
-   it is declared next to the query and counts as query code.
+   that declares one. The row of `selectedColumns` and `dynamic`, `PetRow`, maps no table: it is declared
+   with these queries and counts as query code. Jimmer returns its own `Tuple3` there and declares no row
+   type: its `@TypedTuple` does not accept a Java record in the version used.
 4. Libraries are free to use their natural mechanism for a workload. Hibernate uses
    `join fetch`, jOOQ uses `MULTISET`, Jimmer uses object fetchers that join the references
    and load a collection with one batched query, Exposed DAO loads references with batched
