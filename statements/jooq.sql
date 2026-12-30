@@ -4,7 +4,7 @@ from "visit"
 where "visit"."id" = ?
 
 -- workload: joinWithMapping
-select "pet"."id", "pet"."name", "pet"."birth_date", "pet"."type_id", row ("owner"."id", "owner"."first_name", "owner"."last_name", "owner"."address", "owner"."telephone", row ("city"."id", "city"."name")) as "nested"
+select "pet"."id", "pet"."name", "pet"."birth_date", "pet"."type_id", "owner"."id", "owner"."first_name", "owner"."last_name", "owner"."address", "owner"."telephone", "city"."id", "city"."name"
 from "pet"
 join "owner" on "pet"."owner_id" = "owner"."id"
 join "city" on "owner"."city_id" = "city"."id"
@@ -25,7 +25,7 @@ join "city" on "owner"."city_id" = "city"."id"
 where ("owner"."city_id" = ? and "pet"."birth_date" >= cast(? as date) and "pet"."type_id" = ?)
 
 -- workload: keyset
-select "pet"."id", "pet"."name", "pet"."birth_date", "pet"."type_id", row ("owner"."id", "owner"."first_name", "owner"."last_name", "owner"."address", "owner"."telephone", row ("city"."id", "city"."name")) as "nested"
+select "pet"."id", "pet"."name", "pet"."birth_date", "pet"."type_id", "owner"."id", "owner"."first_name", "owner"."last_name", "owner"."address", "owner"."telephone", "city"."id", "city"."name"
 from "pet"
 join "owner" on "pet"."owner_id" = "owner"."id"
 join "city" on "owner"."city_id" = "city"."id"
@@ -48,16 +48,10 @@ where "owner"."city_id" = ?
 order by "owner"."id"
 
 -- workload: manyToMany
-select "vet"."id", "vet"."first_name", "vet"."last_name", (
-  select coalesce(jsonb_agg(jsonb_build_array(t."v0", t."v1")), jsonb_build_array())
-  from (
-    select "specialty"."id" as "v0", "specialty"."name" as "v1"
-    from "vet_specialty"
-    join "specialty" on "vet_specialty"."specialty_id" = "specialty"."id"
-    where "vet_specialty"."vet_id" = "vet"."id"
-  ) as t
-)
+select "vet"."id", "vet"."first_name", "vet"."last_name", "specialty"."id", "specialty"."name"
 from "vet"
+left outer join "vet_specialty" on "vet_specialty"."vet_id" = "vet"."id"
+left outer join "specialty" on "vet_specialty"."specialty_id" = "specialty"."id"
 where "vet"."city_id" = ?
 order by "vet"."id"
 

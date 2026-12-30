@@ -23,6 +23,7 @@ import st.orm.benchmarks.jooq.generated.Tables.SPECIALTY
 import st.orm.benchmarks.jooq.generated.Tables.VET
 import st.orm.benchmarks.jooq.generated.Tables.VET_SPECIALTY
 import st.orm.benchmarks.jooq.generated.Tables.VISIT
+import java.time.LocalDate
 
 /** The queries of JooqBenchmark, in Kotlin. */
 class JooqQueries(private val ctx: DSLContext) {
@@ -34,16 +35,14 @@ class JooqQueries(private val ctx: DSLContext) {
 
     fun joinWithMapping(base: Long, rows: Int) = ctx.select(
         PET.ID, PET.NAME, PET.BIRTH_DATE, PET.TYPE_ID,
-        row(
-            OWNER.ID, OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE,
-            row(CITY.ID, CITY.NAME).mapping(::City),
-        ).mapping(::Owner),
+        OWNER.ID, OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE,
+        CITY.ID, CITY.NAME,
     )
         .from(PET)
         .join(OWNER).on(PET.OWNER_ID.eq(OWNER.ID))
         .join(CITY).on(OWNER.CITY_ID.eq(CITY.ID))
         .where(PET.ID.gt(base).and(PET.ID.le(base + rows)))
-        .fetch(mapping(::Pet))
+        .fetch(mapping(::toPet))
 
     data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
 
@@ -69,10 +68,8 @@ class JooqQueries(private val ctx: DSLContext) {
     // jOOQ's native keyset pagination: ORDER BY .. SEEK(cursor) LIMIT.
     fun keyset(cursor: Long) = ctx.select(
         PET.ID, PET.NAME, PET.BIRTH_DATE, PET.TYPE_ID,
-        row(
-            OWNER.ID, OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE,
-            row(CITY.ID, CITY.NAME).mapping(::City),
-        ).mapping(::Owner),
+        OWNER.ID, OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE,
+        CITY.ID, CITY.NAME,
     )
         .from(PET)
         .join(OWNER).on(PET.OWNER_ID.eq(OWNER.ID))
@@ -81,7 +78,7 @@ class JooqQueries(private val ctx: DSLContext) {
         .seek(cursor)
         // Inlined so PostgreSQL can settle on a cached generic plan.
         .limit(inline(Dataset.PAGE_SIZE))
-        .fetch(mapping(::Pet))
+        .fetch(mapping(::toPet))
 
     fun objectGraph(cityId: Long) = ctx.select(
         OWNER.ID, OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE,
@@ -102,19 +99,18 @@ class JooqQueries(private val ctx: DSLContext) {
         }
 
     fun manyToMany(cityId: Long) = ctx.select(
-        VET.ID, VET.FIRST_NAME, VET.LAST_NAME,
-        multiset(
-            select(SPECIALTY.ID, SPECIALTY.NAME)
-                .from(VET_SPECIALTY)
-                .join(SPECIALTY).on(VET_SPECIALTY.SPECIALTY_ID.eq(SPECIALTY.ID))
-                .where(VET_SPECIALTY.VET_ID.eq(VET.ID)),
-        ),
+        VET.ID, VET.FIRST_NAME, VET.LAST_NAME, SPECIALTY.ID, SPECIALTY.NAME,
     )
         .from(VET)
+        .leftJoin(VET_SPECIALTY).on(VET_SPECIALTY.VET_ID.eq(VET.ID))
+        .leftJoin(SPECIALTY).on(VET_SPECIALTY.SPECIALTY_ID.eq(SPECIALTY.ID))
         .where(VET.CITY_ID.eq(cityId))
         .orderBy(VET.ID)
-        .fetch { (id, firstName, lastName, specialties) ->
-            VetWithSpecialties(Vet(id, firstName, lastName), specialties.map { (id, name) -> Specialty(id, name) })
+        .fetch()
+        .groupBy { (id, firstName, lastName) -> Vet(id, firstName, lastName) }
+        .map { (vet, rows) ->
+            // A vet without specialties has one row, whose specialty columns are null.
+            VetWithSpecialties(vet, rows.mapNotNull { row -> row.value4()?.let { Specialty(it, row.value5()) } })
         }
 
     // UpdatableRecord.store() tracks changed fields and updates only those.
@@ -169,4 +165,10 @@ class JooqQueries(private val ctx: DSLContext) {
                 row(petIds[i], Dataset.visitDate(graph.seed), Dataset.visitDescription(graph.seed))
             }).returning(VISIT.ID).fetch(VISIT.ID)
     }
+
+    private fun toPet(
+        id: Long, name: String, birthDate: LocalDate, typeId: Long,
+        ownerId: Long, firstName: String, lastName: String, address: String, telephone: String,
+        cityId: Long, cityName: String,
+    ) = Pet(id, name, birthDate, typeId, Owner(ownerId, firstName, lastName, address, telephone, City(cityId, cityName)))
 }

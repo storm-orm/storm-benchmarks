@@ -56,12 +56,15 @@ COMMIT
 -- workload: objectGraph
 BEGIN
 
-SELECT "owner".id, "owner".first_name, "owner".last_name, "owner".address, "owner".telephone, "owner".city_id, city.id, city."name", pet.id, pet."name", pet.birth_date, pet.type_id, pet.owner_id
+SELECT "owner".id, "owner".first_name, "owner".last_name, "owner".address, "owner".telephone, "owner".city_id, city.id, city."name"
 FROM "owner"
 INNER JOIN city ON city.id = "owner".city_id
-INNER JOIN pet ON "owner".id = pet.owner_id
 WHERE "owner".city_id = ?
 ORDER BY "owner".id ASC
+
+SELECT pet.id, pet."name", pet.birth_date, pet.type_id, pet.owner_id
+FROM pet
+WHERE pet.owner_id IN (?, … 49 more)
 
 COMMIT
 
