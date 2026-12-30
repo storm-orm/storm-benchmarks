@@ -114,8 +114,9 @@ COMMIT
 -- workload: batchInsert
 BEGIN
 
+-- 100 times
 INSERT INTO visit (pet_id, visit_date, description)
-VALUES (?, ?, ?), … 99 more
+VALUES (?, ?, ?)
 RETURNING *
 
 COMMIT
