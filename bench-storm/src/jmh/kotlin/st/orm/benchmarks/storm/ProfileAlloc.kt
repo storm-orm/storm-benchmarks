@@ -3,6 +3,7 @@ package st.orm.benchmarks.storm
 import com.sun.management.ThreadMXBean
 import st.orm.benchmarks.common.BenchDatabase
 import st.orm.benchmarks.common.Dataset
+import st.orm.benchmarks.storm.StormBenchmark.PetRow
 import st.orm.repository.select
 import st.orm.template.ORMTemplate
 import st.orm.template.PredicateBuilder
@@ -66,24 +67,24 @@ fun main() {
         }
     }
 
-    // The dynamic workload's shape: a templated projection with a runtime-assembled predicate.
+    // The dynamic workload's shape: selected columns with a runtime-assembled predicate.
     val pets = orm.entity(Pet::class)
-    println("== dynamic (templated projection) allocation split ==")
+    println("== dynamic (selected columns) allocation split ==")
     measure("dynamic: predicate only", iterations) { i ->
         var predicate: PredicateBuilder<Pet, *, *> = Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong()
         predicate = predicate and (Pet_.birthDate greaterEq Dataset.DYNAMIC_MIN_BIRTH_DATE)
         predicate
     }
-    measure("dynamic: builder chain (template + predicate)", iterations) { i ->
+    measure("dynamic: builder chain (projection + predicate)", iterations) { i ->
         var predicate: PredicateBuilder<Pet, *, *> = Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong()
         predicate = predicate and (Pet_.birthDate greaterEq Dataset.DYNAMIC_MIN_BIRTH_DATE)
-        pets.select<PetRow, _, _> { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
+        pets.select(PetRow::class)
             .where(predicate)
     }
     measure("dynamic: build only (SQL generation)", iterations) { i ->
         var predicate: PredicateBuilder<Pet, *, *> = Pet_.owner.city.id eq (i % Dataset.CITIES + 1).toLong()
         predicate = predicate and (Pet_.birthDate greaterEq Dataset.DYNAMIC_MIN_BIRTH_DATE)
-        pets.select<PetRow, _, _> { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
+        pets.select(PetRow::class)
             .where(predicate)
             .build()
     }

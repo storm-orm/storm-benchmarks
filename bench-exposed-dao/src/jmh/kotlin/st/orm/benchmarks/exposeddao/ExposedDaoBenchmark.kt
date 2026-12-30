@@ -60,11 +60,14 @@ open class ExposedDaoBenchmark {
         params = Params()
         Sanity.verify(
             singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(),
-            projection(), batchInsert(), updateById(), objectGraph(),
+            selectedColumns(), batchInsert(), updateById(), objectGraph(),
             keyset(), dynamic(), multiStatement(), graphInsert(),
+            Pet::typeId, { it.owner.city.name },
+            { owner -> owner.pets.map { it.typeId } }, { it.owner.city.name },
         )
+        manyToMany().let { vets -> Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size }) }
         BenchDatabase.resetInsertedRows(dataSource)
-        BenchDatabase.vacuumAnalyze(dataSource)
+        BenchDatabase.settleTables(dataSource)
     }
 
     @TearDown(Level.Iteration)
@@ -104,10 +107,12 @@ open class ExposedDaoBenchmark {
         dao
     }
 
-    @Benchmark
-    fun projection(): List<PetRow> = projection(params.nextCityId())
+    data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
 
-    fun projection(cityId: Long) = transaction(database) {
+    @Benchmark
+    fun selectedColumns(): List<PetRow> = selectedColumns(params.nextCityId())
+
+    fun selectedColumns(cityId: Long) = transaction(database) {
         (Pets innerJoin Owners innerJoin Cities)
             .select(Pets.name, Owners.lastName, Cities.name)
             .where { Owners.cityId eq cityId }
@@ -139,6 +144,21 @@ open class ExposedDaoBenchmark {
             .map { dao ->
                 val owner = dao.toOwner()
                 OwnerWithPets(owner, dao.pets.map { it.toPet(owner) })
+            }
+    }
+
+    @Benchmark
+    fun manyToMany(): List<VetWithSpecialties> = manyToMany(params.nextCityId())
+
+    fun manyToMany(cityId: Long) = transaction(database) {
+        VetDao.find { Vets.cityId eq cityId }
+            .orderBy(Vets.id to SortOrder.ASC)
+            .with(VetDao::specialties)
+            .map { dao ->
+                VetWithSpecialties(
+                    Vet(dao.id.value, dao.firstName, dao.lastName),
+                    dao.specialties.map { Specialty(it.id.value, it.name) },
+                )
             }
     }
 

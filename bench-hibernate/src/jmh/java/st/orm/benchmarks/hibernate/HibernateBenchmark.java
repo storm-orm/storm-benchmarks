@@ -62,13 +62,20 @@ public class HibernateBenchmark {
                 .addAnnotatedClass(PetType.class)
                 .addAnnotatedClass(Pet.class)
                 .addAnnotatedClass(Visit.class)
+                .addAnnotatedClass(Specialty.class)
+                .addAnnotatedClass(Vet.class)
                 .buildMetadata()
                 .buildSessionFactory();
         params = new Params();
-        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), projection(),
-                batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
+        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
+                batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert(),
+                pet -> Loaded.typeId(pet, sessionFactory), pet -> Loaded.cityName(pet, sessionFactory),
+                owner -> owner.getPets().stream().map(pet -> Loaded.typeId(pet, sessionFactory)).toList(),
+                owner -> Loaded.cityName(owner, sessionFactory));
+        List<Vet> vets = manyToMany();
+        Sanity.verifyManyToMany(vets.size(), vets.stream().mapToInt(vet -> vet.getSpecialties().size()).sum());
         BenchDatabase.resetInsertedRows(dataSource);
-        BenchDatabase.vacuumAnalyze(dataSource);
+        BenchDatabase.settleTables(dataSource);
     }
 
     @TearDown(Level.Iteration)
@@ -129,12 +136,14 @@ public class HibernateBenchmark {
         });
     }
 
+    public record PetRow(String petName, String ownerLastName, String cityName) {}
+
     @Benchmark
-    public List<PetRow> projection() {
-        return projection(params.nextCityId());
+    public List<PetRow> selectedColumns() {
+        return selectedColumns(params.nextCityId());
     }
 
-    List<PetRow> projection(long cityId) {
+    List<PetRow> selectedColumns(long cityId) {
         return sessionFactory.fromSession(session -> session
                 .createSelectionQuery(
                         "select p.name, o.lastName, c.name from Pet p join p.owner o join o.city c where c.id = :cityId",
@@ -170,8 +179,22 @@ public class HibernateBenchmark {
     List<Owner> objectGraph(long cityId) {
         return sessionFactory.fromSession(session -> session
                 .createSelectionQuery(
-                        "from Owner o join fetch o.pets join fetch o.city where o.city.id = :cityId",
+                        "from Owner o join fetch o.pets join fetch o.city where o.city.id = :cityId order by o.id",
                         Owner.class)
+                .setParameter("cityId", cityId)
+                .getResultList());
+    }
+
+    @Benchmark
+    public List<Vet> manyToMany() {
+        return manyToMany(params.nextCityId());
+    }
+
+    List<Vet> manyToMany(long cityId) {
+        return sessionFactory.fromSession(session -> session
+                .createSelectionQuery(
+                        "from Vet v left join fetch v.specialties where v.city.id = :cityId order by v.id",
+                        Vet.class)
                 .setParameter("cityId", cityId)
                 .getResultList());
     }

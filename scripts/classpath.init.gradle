@@ -1,0 +1,14 @@
+// Adds a task that prints the name of a module and the class path of its benchmarks, for scripts/statements.sh.
+allprojects {
+    afterEvaluate { project ->
+        def benchmarks = project.extensions.findByName('sourceSets')?.findByName('jmh')
+        if (benchmarks != null) {
+            project.tasks.register('printBenchmarkClasspath') {
+                dependsOn benchmarks.classesTaskName
+                def path = benchmarks.runtimeClasspath
+                def module = project.name
+                doLast { println "$module=${path.asPath}" }
+            }
+        }
+    }
+}

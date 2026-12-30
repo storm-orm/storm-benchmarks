@@ -2,6 +2,7 @@ package st.orm.benchmarks.common;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import java.util.List;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 import javax.sql.DataSource;
@@ -19,6 +20,8 @@ import static st.orm.benchmarks.common.Dataset.CITIES;
 import static st.orm.benchmarks.common.Dataset.OWNERS;
 import static st.orm.benchmarks.common.Dataset.PETS;
 import static st.orm.benchmarks.common.Dataset.PET_TYPES;
+import static st.orm.benchmarks.common.Dataset.SPECIALTIES;
+import static st.orm.benchmarks.common.Dataset.VETS;
 import static st.orm.benchmarks.common.Dataset.VISITS;
 
 /**
@@ -40,6 +43,8 @@ public final class BenchDatabase {
 
     private static final String IMAGE = System.getProperty("bench.postgres.image", "postgres:17-alpine");
     private static final int POOL_SIZE = Integer.getInteger("bench.pool.size", 10);
+    private static final List<String> TABLES = List.of("city", "pet_type", "owner", "pet", "visit", "specialty", "vet",
+            "vet_specialty");
 
     private static HikariDataSource dataSource;
 
@@ -64,7 +69,7 @@ public final class BenchDatabase {
                             "-c", "full_page_writes=off",
                             "-c", "shared_buffers=256MB",
                             "-c", "max_connections=50",
-                            // Statistics discipline (mirrors scripts/run.sh): vacuumAnalyze() settles the
+                            // Statistics discipline (mirrors scripts/run.sh): settleTables() settles the
                             // tables and refreshes planner statistics at trial setup, and the unreachable
                             // threshold keeps autovacuum's automatic ANALYZE from flipping cached plans
                             // mid-trial. Autovacuum's vacuum stays on as a backstop for within-trial churn.
@@ -129,20 +134,26 @@ public final class BenchDatabase {
     }
 
     /**
-     * Settles the physical tables and refreshes planner statistics; runs untimed at trial setup so every
-     * fork measures against the same starting state regardless of which workload ran before it. The vacuum
-     * pays the cleanup debt left by a preceding write-heavy workload (dead tuples that would otherwise slow
-     * the earliest forks of the next benchmark while autovacuum catches up), and the statistics refresh is
-     * needed because automatic statistics collection is disabled on the benchmark container: the write
-     * workloads churn enough rows that an autovacuum ANALYZE landing mid-trial can flip cached prepared
-     * plans between the custom and generic regime, moving join-heavy workloads by 2x.
+     * Brings the tables back to their seeded state on disk and refreshes planner statistics; runs untimed at trial
+     * setup so every fork of every library measures against the same tables, regardless of which workloads ran
+     * before it. A write workload leaves more behind than its rows: deleting the inserted rows keeps the indexes at
+     * the size they grew to, and updated rows move to other pages, which makes the planner choose another plan for
+     * the same statement. {@code CLUSTER} rewrites each table in primary key order and rebuilds its indexes, and
+     * the vacuum after it restores the visibility map.
+     *
+     * <p>The statistics refresh is needed because automatic statistics collection is disabled on the benchmark
+     * container: the write workloads churn enough rows that an autovacuum ANALYZE landing mid-trial can flip cached
+     * prepared plans between the custom and generic regime, moving join-heavy workloads by 2x.</p>
      */
-    public static void vacuumAnalyze(DataSource dataSource) {
+    public static void settleTables(DataSource dataSource) {
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
+            for (String table : TABLES) {
+                statement.execute("CLUSTER " + table + " USING " + table + "_pkey");
+            }
             statement.execute("VACUUM ANALYZE");
         } catch (SQLException e) {
-            throw new IllegalStateException("Failed to vacuum and analyze benchmark database", e);
+            throw new IllegalStateException("Failed to settle the benchmark tables", e);
         }
     }
 
@@ -248,11 +259,50 @@ public final class BenchDatabase {
             }
             statement.executeBatch();
         }
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO specialty (id, name) VALUES (?, ?)")) {
+            for (int i = 1; i <= SPECIALTIES; i++) {
+                statement.setLong(1, i);
+                statement.setString(2, Dataset.specialtyName(i));
+                statement.addBatch();
+            }
+            statement.executeBatch();
+        }
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO vet (id, first_name, last_name, city_id) VALUES (?, ?, ?, ?)")) {
+            for (int i = 1; i <= VETS; i++) {
+                statement.setLong(1, i);
+                statement.setString(2, Dataset.firstName(i));
+                statement.setString(3, Dataset.lastName(i));
+                statement.setLong(4, (i % CITIES) + 1);
+                statement.addBatch();
+                if (i % 1000 == 0) {
+                    statement.executeBatch();
+                }
+            }
+            statement.executeBatch();
+        }
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO vet_specialty (vet_id, specialty_id) VALUES (?, ?)")) {
+            for (int i = 1; i <= VETS; i++) {
+                for (int position = 0; position < Dataset.specialtyCount(i); position++) {
+                    statement.setLong(1, i);
+                    statement.setLong(2, Dataset.specialtyId(i, position));
+                    statement.addBatch();
+                }
+                if (i % 1000 == 0) {
+                    statement.executeBatch();
+                }
+            }
+            statement.executeBatch();
+        }
         try (Statement statement = connection.createStatement()) {
             statement.execute("SELECT setval(pg_get_serial_sequence('city', 'id'), " + CITIES + ")");
             statement.execute("SELECT setval(pg_get_serial_sequence('pet_type', 'id'), " + PET_TYPES + ")");
             statement.execute("SELECT setval(pg_get_serial_sequence('owner', 'id'), " + OWNERS + ")");
             statement.execute("SELECT setval(pg_get_serial_sequence('pet', 'id'), " + PETS + ")");
+            statement.execute("SELECT setval(pg_get_serial_sequence('specialty', 'id'), " + SPECIALTIES + ")");
+            statement.execute("SELECT setval(pg_get_serial_sequence('vet', 'id'), " + VETS + ")");
             statement.execute("ANALYZE");
         }
     }

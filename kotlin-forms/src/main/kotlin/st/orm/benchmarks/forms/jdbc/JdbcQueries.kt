@@ -6,7 +6,9 @@ import st.orm.benchmarks.common.model.Models.City
 import st.orm.benchmarks.common.model.Models.Owner
 import st.orm.benchmarks.common.model.Models.OwnerWithPets
 import st.orm.benchmarks.common.model.Models.Pet
-import st.orm.benchmarks.common.model.Models.PetRow
+import st.orm.benchmarks.common.model.Models.Specialty
+import st.orm.benchmarks.common.model.Models.Vet
+import st.orm.benchmarks.common.model.Models.VetWithSpecialties
 import st.orm.benchmarks.common.model.Models.Visit
 import java.sql.Connection
 import java.sql.PreparedStatement
@@ -51,7 +53,9 @@ class JdbcQueries(private val dataSource: DataSource) {
         }
     }
 
-    fun projection(cityId: Long) = dataSource.connection.use { connection ->
+    data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
+
+    fun selectedColumns(cityId: Long) = dataSource.connection.use { connection ->
         connection.prepareStatement(
             """
             SELECT p.name, o.last_name, c.name
@@ -112,49 +116,90 @@ class JdbcQueries(private val dataSource: DataSource) {
     }
 
     fun objectGraph(cityId: Long) = dataSource.connection.use { connection ->
+        val owners = LinkedHashMap<Long, OwnerWithPets>()
         connection.prepareStatement(
             """
             SELECT o.id, o.first_name, o.last_name, o.address, o.telephone,
-                   c.id, c.name,
-                   p.id, p.name, p.birth_date, p.type_id
+                   c.id, c.name
             FROM owner o
             JOIN city c ON o.city_id = c.id
-            JOIN pet p ON p.owner_id = o.id
             WHERE o.city_id = ?
             ORDER BY o.id
             """.trimIndent(),
         ).use { statement ->
             statement.setLong(1, cityId)
             statement.executeQuery().use { resultSet ->
-                val owners = LinkedHashMap<Long, OwnerWithPets>()
                 while (resultSet.next()) {
-                    val graph = owners.getOrPut(resultSet.getLong(1)) {
-                        val owner = Owner(
-                            resultSet.getLong(1),
-                            resultSet.getString(2),
-                            resultSet.getString(3),
-                            resultSet.getString(4),
-                            resultSet.getString(5),
-                            City(resultSet.getLong(6), resultSet.getString(7)),
-                        )
-                        OwnerWithPets(owner, mutableListOf())
-                    }
+                    val owner = Owner(
+                        resultSet.getLong(1),
+                        resultSet.getString(2),
+                        resultSet.getString(3),
+                        resultSet.getString(4),
+                        resultSet.getString(5),
+                        City(resultSet.getLong(6), resultSet.getString(7)),
+                    )
+                    owners[owner.id] = OwnerWithPets(owner, mutableListOf())
+                }
+            }
+        }
+        connection.prepareStatement(
+            """
+            SELECT id, name, birth_date, type_id, owner_id
+            FROM pet
+            WHERE owner_id = ANY (?)
+            ORDER BY id
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setArray(1, connection.createArrayOf("bigint", owners.keys.toTypedArray()))
+            statement.executeQuery().use { resultSet ->
+                while (resultSet.next()) {
+                    val graph = owners.getValue(resultSet.getLong(5))
                     graph.pets.add(Pet(
-                        resultSet.getLong(8),
-                        resultSet.getString(9),
-                        resultSet.getObject(10, LocalDate::class.java),
-                        resultSet.getLong(11),
+                        resultSet.getLong(1),
+                        resultSet.getString(2),
+                        resultSet.getObject(3, LocalDate::class.java),
+                        resultSet.getLong(4),
                         graph.owner,
                     ))
                 }
-                owners.values.toList()
             }
+        }
+        owners.values.toList()
+    }
+
+    fun manyToMany(cityId: Long) = dataSource.connection.use { connection ->
+        connection.prepareStatement(
+            """
+            SELECT v.id, v.first_name, v.last_name, s.id, s.name
+            FROM vet v
+            LEFT JOIN vet_specialty vs ON vs.vet_id = v.id
+            LEFT JOIN specialty s ON s.id = vs.specialty_id
+            WHERE v.city_id = ?
+            ORDER BY v.id, s.id
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setLong(1, cityId)
+            val vets = mutableListOf<VetWithSpecialties>()
+            statement.executeQuery().use { resultSet ->
+                while (resultSet.next()) {
+                    val id = resultSet.getLong(1)
+                    if (vets.lastOrNull()?.vet?.id != id) {
+                        vets.add(VetWithSpecialties(Vet(id, resultSet.getString(2), resultSet.getString(3)), mutableListOf()))
+                    }
+                    // A vet without specialties has one row, whose specialty columns are null.
+                    val specialtyId = resultSet.getLong(4)
+                    if (!resultSet.wasNull()) {
+                        vets.last().specialties.add(Specialty(specialtyId, resultSet.getString(5)))
+                    }
+                }
+            }
+            vets
         }
     }
 
     fun updateById(id: Long) = inTransaction { connection ->
         val owner = connection.prepareStatement(
-            "SELECT id, first_name, last_name, address, telephone FROM owner WHERE id = ?",
+            "SELECT id, first_name, last_name, address, telephone, city_id FROM owner WHERE id = ?",
         ).use { statement ->
             statement.setLong(1, id)
             statement.executeQuery().use { resultSet ->
@@ -165,7 +210,7 @@ class JdbcQueries(private val dataSource: DataSource) {
                     resultSet.getString(3),
                     resultSet.getString(4),
                     Params.toggleTelephone(resultSet.getString(5)),
-                    null,
+                    City(resultSet.getLong(6), null),
                 )
             }
         }

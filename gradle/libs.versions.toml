@@ -1,5 +1,5 @@
 [versions]
-storm = "1.17.0"
+storm = "1.18.0"
 kotlin = "2.5.0"
 ksp = "2.3.16"
 jmh = "1.37"

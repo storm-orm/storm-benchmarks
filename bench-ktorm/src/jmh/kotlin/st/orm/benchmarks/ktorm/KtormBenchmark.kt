@@ -7,7 +7,9 @@ import org.ktorm.dsl.eq
 import org.ktorm.dsl.from
 import org.ktorm.dsl.greater
 import org.ktorm.dsl.greaterEq
+import org.ktorm.dsl.inList
 import org.ktorm.dsl.innerJoin
+import org.ktorm.dsl.leftJoin
 import org.ktorm.dsl.lessEq
 import org.ktorm.dsl.map
 import org.ktorm.dsl.orderBy
@@ -17,6 +19,7 @@ import org.ktorm.dsl.whereWithConditions
 import org.ktorm.entity.add
 import org.ktorm.entity.filter
 import org.ktorm.entity.find
+import org.ktorm.entity.groupBy
 import org.ktorm.entity.sequenceOf
 import org.ktorm.entity.sortedBy
 import org.ktorm.entity.take
@@ -45,7 +48,7 @@ import javax.sql.DataSource
 
 /**
  * Ktorm using its entity sequence API for the entity-shaped workloads and the
- * SQL DSL for the flat projection and the grouped object graph. Reference
+ * SQL DSL for the flat projection and the many-to-many relationship. Reference
  * bindings drive the join and nested materialization; reads run in autocommit,
  * as idiomatic Ktorm does. Writes run inside `useTransaction { }`.
  *
@@ -74,11 +77,14 @@ open class KtormBenchmark {
         params = Params()
         Sanity.verify(
             singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(),
-            projection(), batchInsert(), updateById(), objectGraph(),
+            selectedColumns(), batchInsert(), updateById(), objectGraph(),
             keyset(), dynamic(), multiStatement(), graphInsert(),
+            Pet::typeId, { it.owner.city.name },
+            { owner -> owner.pets.map { it.typeId } }, { it.owner.city.name },
         )
+        manyToMany().let { vets -> Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size }) }
         BenchDatabase.resetInsertedRows(dataSource)
-        BenchDatabase.vacuumAnalyze(dataSource)
+        BenchDatabase.settleTables(dataSource)
     }
 
     @TearDown(Level.Iteration)
@@ -118,10 +124,12 @@ open class KtormBenchmark {
         telephone
     }
 
-    @Benchmark
-    fun projection(): List<PetRow> = projection(params.nextCityId())
+    data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
 
-    fun projection(cityId: Long) = database.from(Pets)
+    @Benchmark
+    fun selectedColumns(): List<PetRow> = selectedColumns(params.nextCityId())
+
+    fun selectedColumns(cityId: Long) = database.from(Pets)
         .innerJoin(Owners, on = Pets.ownerId eq Owners.id)
         .innerJoin(Cities, on = Owners.cityId eq Cities.id)
         .select(Pets.name, Owners.lastName, Cities.name)
@@ -147,15 +155,31 @@ open class KtormBenchmark {
     @Benchmark
     fun objectGraph(): List<OwnerWithPets> = objectGraph(params.nextCityId())
 
-    fun objectGraph(cityId: Long) = database.from(Owners)
-        .innerJoin(Cities, on = Owners.cityId eq Cities.id)
-        .innerJoin(Pets, on = Pets.ownerId eq Owners.id)
-        .select()
-        .where { Owners.cityId eq cityId }
-        .orderBy(Owners.id.asc())
-        .map { Pets.createEntity(it) }
-        .groupBy { it.owner.id }
-        .map { (_, pets) -> OwnerWithPets(pets.first().owner, pets) }
+    fun objectGraph(cityId: Long): List<OwnerWithPets> {
+        val owners = database.sequenceOf(Owners)
+            .filter { it.cityId eq cityId }
+            .sortedBy { it.id }
+            .toList()
+        // withReferences = false reads the pets without a join: the owners are in hand already.
+        val pets = database.sequenceOf(Pets, withReferences = false)
+            .filter { it.ownerId inList owners.map { owner -> owner.id } }
+            .groupBy { it.owner.id }
+        return owners.map { OwnerWithPets(it, pets[it.id].orEmpty()) }
+    }
+
+    @Benchmark
+    fun manyToMany(): List<VetWithSpecialties> = manyToMany(params.nextCityId())
+
+    fun manyToMany(cityId: Long) = database.from(Vets)
+        .leftJoin(VetSpecialties, on = VetSpecialties.vetId eq Vets.id)
+        .leftJoin(Specialties, on = Specialties.id eq VetSpecialties.specialtyId)
+        .select(Vets.columns + Specialties.columns)
+        .where { Vets.cityId eq cityId }
+        .orderBy(Vets.id.asc())
+        // A vet without specialties has one row, whose specialty columns are null.
+        .map { row -> Vets.createEntity(row) to row[Specialties.id]?.let { Specialties.createEntity(row) } }
+        .groupBy { (vet, _) -> vet.id }
+        .map { (_, rows) -> VetWithSpecialties(rows.first().first, rows.mapNotNull { it.second }) }
 
     @Benchmark
     fun keyset(): List<Pet> = keyset(params.nextKeysetCursor())

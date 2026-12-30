@@ -19,6 +19,7 @@ class JimmerQueries(private val sqlClient: KSqlClient) {
 
     private val petFetcher = newFetcher(Pet::class).by {
         allScalarFields()
+        type()
         owner(ReferenceFetchType.JOIN_ALWAYS) {
             allScalarFields()
             city(ReferenceFetchType.JOIN_ALWAYS) { allScalarFields() }
@@ -33,7 +34,7 @@ class JimmerQueries(private val sqlClient: KSqlClient) {
         select(table.fetch(petFetcher))
     }.execute()
 
-    fun projection(cityId: Long) = sqlClient.createQuery(Pet::class) {
+    fun selectedColumns(cityId: Long) = sqlClient.createQuery(Pet::class) {
         where(table.owner.city.id eq cityId)
         select(table.name, table.owner.lastName, table.owner.city.name)
     }.execute()
@@ -58,7 +59,19 @@ class JimmerQueries(private val sqlClient: KSqlClient) {
         select(table.fetchBy {
             allScalarFields()
             city(ReferenceFetchType.JOIN_ALWAYS) { allScalarFields() }
-            pets { allScalarFields() }
+            pets {
+                allScalarFields()
+                type()
+            }
+        })
+    }.execute()
+
+    fun manyToMany(cityId: Long) = sqlClient.createQuery(Vet::class) {
+        where(table.city.id eq cityId)
+        orderBy(table.id.asc())
+        select(table.fetchBy {
+            allScalarFields()
+            specialties { allScalarFields() }
         })
     }.execute()
 

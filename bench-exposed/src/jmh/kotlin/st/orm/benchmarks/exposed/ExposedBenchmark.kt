@@ -5,8 +5,10 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.innerJoin
+import org.jetbrains.exposed.v1.core.leftJoin
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.batchInsert
@@ -59,11 +61,14 @@ open class ExposedBenchmark {
         params = Params()
         Sanity.verify(
             singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(),
-            projection(), batchInsert(), updateById(), objectGraph(),
+            selectedColumns(), batchInsert(), updateById(), objectGraph(),
             keyset(), dynamic(), multiStatement(), graphInsert(),
+            Pet::typeId, { it.owner.city.name },
+            { owner -> owner.pets.map { it.typeId } }, { it.owner.city.name },
         )
+        manyToMany().let { vets -> Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size }) }
         BenchDatabase.resetInsertedRows(dataSource)
-        BenchDatabase.vacuumAnalyze(dataSource)
+        BenchDatabase.settleTables(dataSource)
     }
 
     @TearDown(Level.Iteration)
@@ -104,10 +109,12 @@ open class ExposedBenchmark {
         telephone
     }
 
-    @Benchmark
-    fun projection(): List<PetRow> = projection(params.nextCityId())
+    data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
 
-    fun projection(cityId: Long) = transaction(database) {
+    @Benchmark
+    fun selectedColumns(): List<PetRow> = selectedColumns(params.nextCityId())
+
+    fun selectedColumns(cityId: Long) = transaction(database) {
         (Pets innerJoin Owners innerJoin Cities)
             .select(Pets.name, Owners.lastName, Cities.name)
             .where { Owners.cityId eq cityId }
@@ -129,14 +136,32 @@ open class ExposedBenchmark {
     fun objectGraph(): List<OwnerWithPets> = objectGraph(params.nextCityId())
 
     fun objectGraph(cityId: Long) = transaction(database) {
-        (Owners innerJoin Cities innerJoin Pets)
+        val owners = (Owners innerJoin Cities)
             .selectAll()
             .where { Owners.cityId eq cityId }
             .orderBy(Owners.id)
-            .groupBy { it[Owners.id] }
+            .map { it.toOwner() }
+        val pets = Pets.selectAll()
+            .where { Pets.ownerId inList owners.map { it.id } }
+            .groupBy { it[Pets.ownerId] }
+        owners.map { owner -> OwnerWithPets(owner, pets[owner.id].orEmpty().map { it.toPet(owner) }) }
+    }
+
+    @Benchmark
+    fun manyToMany(): List<VetWithSpecialties> = manyToMany(params.nextCityId())
+
+    fun manyToMany(cityId: Long) = transaction(database) {
+        (Vets leftJoin VetSpecialties leftJoin Specialties)
+            .selectAll()
+            .where { Vets.cityId eq cityId }
+            .orderBy(Vets.id)
+            .groupBy { it[Vets.id] }
             .map { (_, rows) ->
-                val owner = rows.first().toOwner()
-                OwnerWithPets(owner, rows.map { it.toPet(owner) })
+                val vet = rows.first().let { Vet(it[Vets.id], it[Vets.firstName], it[Vets.lastName]) }
+                // A vet without specialties has one row, whose specialty columns are null.
+                VetWithSpecialties(vet, rows.mapNotNull { row ->
+                    row.getOrNull(Specialties.id)?.let { id -> Specialty(id, row[Specialties.name]) }
+                })
             }
     }
 

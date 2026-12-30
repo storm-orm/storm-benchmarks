@@ -48,6 +48,21 @@ interface Visit : Entity<Visit> {
     var description: String
 }
 
+interface Specialty : Entity<Specialty> {
+    companion object : Entity.Factory<Specialty>()
+
+    val id: Long
+    var name: String
+}
+
+interface Vet : Entity<Vet> {
+    companion object : Entity.Factory<Vet>()
+
+    val id: Long
+    var firstName: String
+    var lastName: String
+}
+
 object Cities : Table<City>("city") {
     val id = long("id").primaryKey().bindTo { it.id }
     val name = varchar("name").bindTo { it.name }
@@ -82,6 +97,24 @@ object Visits : Table<Visit>("visit") {
     val description = varchar("description").bindTo { it.description }
 }
 
-data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
+object Specialties : Table<Specialty>("specialty") {
+    val id = long("id").primaryKey().bindTo { it.id }
+    val name = varchar("name").bindTo { it.name }
+}
+
+object Vets : Table<Vet>("vet") {
+    val id = long("id").primaryKey().bindTo { it.id }
+    val firstName = varchar("first_name").bindTo { it.firstName }
+    val lastName = varchar("last_name").bindTo { it.lastName }
+    val cityId = long("city_id")
+}
+
+/** Ktorm has no many-to-many binding, so the join table is a plain table that the query joins itself. */
+object VetSpecialties : Table<Nothing>("vet_specialty") {
+    val vetId = long("vet_id")
+    val specialtyId = long("specialty_id")
+}
 
 data class OwnerWithPets(val owner: Owner, val pets: List<Pet>)
+
+data class VetWithSpecialties(val vet: Vet, val specialties: List<Specialty>)

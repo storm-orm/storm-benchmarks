@@ -3,11 +3,9 @@
 
 Rule: non-blank, non-comment, non-import, non-package source lines. Queries = the benchmark
 workload class, without the @Benchmark methods, which only hand the parameters of a run to the
-queries; Models = the entity or table definition files. Purpose-built shapes defined to
-speed a workload (fairness rule 3) move from the model count to the query count of the library
-that declares them; the manifest below names them explicitly. Result types shared by every
-implementation live in bench-common and appear in neither count. Generated code (Storm's
-metamodel, jOOQ's table classes) is not in these files to begin with.
+queries, and without the checks of the set-up; Models = the entity or table definition files.
+Result types shared by every implementation live in bench-common and appear in neither count.
+Generated code (Storm's metamodel, jOOQ's table classes) is not in these files to begin with.
 
 Usage: scripts/count_loc.py
 """
@@ -32,6 +30,8 @@ MODEL_FILES = {
         "bench-jimmer/src/main/java/st/orm/benchmarks/jimmer/PetType.java",
         "bench-jimmer/src/main/java/st/orm/benchmarks/jimmer/Pet.java",
         "bench-jimmer/src/main/java/st/orm/benchmarks/jimmer/Visit.java",
+        "bench-jimmer/src/main/java/st/orm/benchmarks/jimmer/Specialty.java",
+        "bench-jimmer/src/main/java/st/orm/benchmarks/jimmer/Vet.java",
     ],
     "exposed": ["bench-exposed/src/main/kotlin/st/orm/benchmarks/exposed/Tables.kt"],
     "ktorm": ["bench-ktorm/src/main/kotlin/st/orm/benchmarks/ktorm/Tables.kt"],
@@ -42,16 +42,10 @@ MODEL_FILES = {
         "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/PetType.java",
         "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Pet.java",
         "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Visit.java",
-        "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/PetRow.java",
+        "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Specialty.java",
+        "bench-hibernate/src/main/java/st/orm/benchmarks/hibernate/Vet.java",
     ],
 }
-
-# Purpose-built workload shapes (fairness rule 3): (library, defining file, first line, last line
-# matcher). Their countable lines move from the model count to the query count.
-QUERY_SHAPES = [
-    ("storm", "bench-storm/src/main/kotlin/st/orm/benchmarks/storm/Entities.kt",
-     "@DbTable(\"owner\")", ") : Entity<Long>"),
-]
 
 
 def countable(path):
@@ -89,27 +83,22 @@ def without_benchmark_methods(lines):
     return kept
 
 
-def shape_lines(library, path):
-    total = 0
-    for lib, shape_path, first, last in QUERY_SHAPES:
-        if lib != library or shape_path != path:
+def without_checks(lines):
+    """Drops each statement that checks a result: the lines from the call to Sanity up to its closing parenthesis."""
+    kept, depth = [], 0
+    for line in lines:
+        if depth == 0 and "Sanity." not in line:
+            kept.append(line)
             continue
-        lines = countable(path)
-        start = next(i for i, l in enumerate(lines) if l.strip() == first)
-        end = next(i for i in range(start, len(lines)) if lines[i].strip().endswith(last))
-        total += end - start + 1
-    return total
+        depth += line.count("(") - line.count(")")
+    return kept
 
 
 def main():
     print(f"{'library':11} {'queries':>7} {'model':>6}")
     for library, query_file in QUERY_FILES.items():
-        queries = len(without_benchmark_methods(countable(query_file)))
-        model = 0
-        for path in MODEL_FILES.get(library, []):
-            moved = shape_lines(library, path)
-            model += len(countable(path)) - moved
-            queries += moved
+        queries = len(without_checks(without_benchmark_methods(countable(query_file))))
+        model = sum(len(countable(path)) for path in MODEL_FILES.get(library, []))
         print(f"{library:11} {queries:7} {model if library in MODEL_FILES else '-':>6}")
 
 

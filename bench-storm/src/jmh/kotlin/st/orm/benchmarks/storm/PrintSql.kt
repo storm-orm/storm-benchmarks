@@ -3,6 +3,7 @@ package st.orm.benchmarks.storm
 import st.orm.benchmarks.common.BenchDatabase
 import st.orm.benchmarks.common.Dataset
 import st.orm.benchmarks.common.Params
+import st.orm.benchmarks.storm.StormBenchmark.PetRow
 import st.orm.Ref
 import st.orm.Scrollable
 import st.orm.core.template.SqlInterceptor
@@ -26,6 +27,7 @@ fun main() {
     val orm = ORMTemplate.of(dataSource)
     val visits = orm.entity(Visit::class)
     val pets = orm.entity(Pet::class)
+    val owners = orm.entity(Owner::class)
 
     fun show(label: String, block: () -> Any?) {
         println("=== $label ===")
@@ -39,11 +41,14 @@ fun main() {
     }
 
     show("joinWithMapping") {
-        pets.findAll((Pet_.id greater 0L) and (Pet_.id lessEq 100L))
+        pets.select()
+            .fetch(Pet_.owner.city)
+            .where((Pet_.id greater 0L) and (Pet_.id lessEq 100L))
+            .resultList
     }
 
-    show("projection") {
-        pets.select(PetRow::class) { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
+    show("selectedColumns") {
+        pets.select(PetRow::class)
             .where(Pet_.owner.city.id eq 1L)
             .resultList
     }
@@ -62,7 +67,6 @@ fun main() {
     }
 
     show("updateById") {
-        val owners = orm.entity(OwnerCityRef::class)
         transactionBlocking {
             val owner = owners.getById(1L)
             owners.update(owner.copy(telephone = "5550000000"))
@@ -70,18 +74,28 @@ fun main() {
     }
 
     show("objectGraph") {
-        pets.select(Pet_.owner.city.id eq 1L)
-            .orderBy(Pet_.owner)
-            .resultGroupedBy(Pet_.owner)
-            .map { (owner, ownerPets) -> OwnerWithPets(owner, ownerPets) }
+        owners.select(OwnerView::class)
+            .where(Owner_.city.id eq 1L)
+            .orderBy(Owner_.id)
+            .resultList
+    }
+
+    show("manyToMany") {
+        orm.entity(Vet::class).select(VetView::class)
+            .where(Vet_.city.id eq 1L)
+            .orderBy(Vet_.id)
+            .resultList
     }
 
     show("keyset") {
-        pets.scroll(Scrollable.of(Pet_.id, Dataset.PAGE_SIZE).after(100L)).content
+        pets.select()
+            .fetch(Pet_.owner.city)
+            .scroll(Scrollable.of(Pet_.id, Dataset.PAGE_SIZE).after(100L))
+            .content
     }
 
     show("dynamic (city + date + type)") {
-        pets.select(PetRow::class) { "${Pet_.name}, ${Pet_.owner.lastName}, ${Pet_.owner.city.name}" }
+        pets.select(PetRow::class)
             .where(Pet_.owner.city.id eq 1L)
             .where(Pet_.birthDate greaterEq Dataset.DYNAMIC_MIN_BIRTH_DATE)
             .where(Pet_.type.id eq 1L)
@@ -104,7 +118,7 @@ fun main() {
                 lastName = Dataset.lastName(seed),
                 address = Dataset.address(seed),
                 telephone = Dataset.telephone(seed),
-                city = City(id = 1L, name = ""),
+                city = refById<City>(1L),
             )
             val pet = Pet(
                 name = Dataset.petName(seed),

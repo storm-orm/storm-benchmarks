@@ -48,6 +48,7 @@ public class JimmerBenchmark {
 
     private static final Fetcher<Pet> PET_WITH_OWNER = Fetchers.PET_FETCHER
             .allScalarFields()
+            .type()
             .owner(ReferenceFetchType.JOIN_ALWAYS, Fetchers.OWNER_FETCHER
                     .allScalarFields()
                     .city(ReferenceFetchType.JOIN_ALWAYS, Fetchers.CITY_FETCHER.allScalarFields()));
@@ -67,12 +68,19 @@ public class JimmerBenchmark {
                 // those exception types, so the documented toggle trades that classification away
                 // and removes two round trips per save command.
                 .setConstraintViolationTranslatable(false)
+                // The default loads the lists of 16 parents per statement. The documentation advises to set the size
+                // for the whole application; 128 is the default for references.
+                .setDefaultListBatchSize(128)
                 .build();
         params = new Params();
-        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), projection(),
-                batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
+        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
+                batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert(),
+                pet -> pet.type().id(), pet -> pet.owner().city().name(),
+                owner -> owner.pets().stream().map(pet -> pet.type().id()).toList(), owner -> owner.city().name());
+        List<Vet> vets = manyToMany();
+        Sanity.verifyManyToMany(vets.size(), vets.stream().mapToInt(vet -> vet.specialties().size()).sum());
         BenchDatabase.resetInsertedRows(dataSource);
-        BenchDatabase.vacuumAnalyze(dataSource);
+        BenchDatabase.settleTables(dataSource);
     }
 
     @TearDown(Level.Iteration)
@@ -130,11 +138,11 @@ public class JimmerBenchmark {
     }
 
     @Benchmark
-    public List<Tuple3<String, String, String>> projection() {
-        return projection(params.nextCityId());
+    public List<Tuple3<String, String, String>> selectedColumns() {
+        return selectedColumns(params.nextCityId());
     }
 
-    List<Tuple3<String, String, String>> projection(long cityId) {
+    List<Tuple3<String, String, String>> selectedColumns(long cityId) {
         PetTable table = PetTable.$;
         return sqlClient.createQuery(table)
                 .where(table.owner().city().id().eq(cityId))
@@ -175,7 +183,24 @@ public class JimmerBenchmark {
                         Fetchers.OWNER_FETCHER
                                 .allScalarFields()
                                 .city(ReferenceFetchType.JOIN_ALWAYS, Fetchers.CITY_FETCHER.allScalarFields())
-                                .pets(Fetchers.PET_FETCHER.allScalarFields())))
+                                .pets(Fetchers.PET_FETCHER.allScalarFields().type())))
+                .execute();
+    }
+
+    @Benchmark
+    public List<Vet> manyToMany() {
+        return manyToMany(params.nextCityId());
+    }
+
+    List<Vet> manyToMany(long cityId) {
+        VetTable table = VetTable.$;
+        return sqlClient.createQuery(table)
+                .where(table.city().id().eq(cityId))
+                .orderBy(table.id().asc())
+                .select(table.fetch(
+                        Fetchers.VET_FETCHER
+                                .allScalarFields()
+                                .specialties(Fetchers.SPECIALTY_FETCHER.allScalarFields())))
                 .execute();
     }
 

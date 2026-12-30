@@ -21,7 +21,9 @@ import st.orm.benchmarks.common.model.Models.City;
 import st.orm.benchmarks.common.model.Models.Owner;
 import st.orm.benchmarks.common.model.Models.OwnerWithPets;
 import st.orm.benchmarks.common.model.Models.Pet;
-import st.orm.benchmarks.common.model.Models.PetRow;
+import st.orm.benchmarks.common.model.Models.Specialty;
+import st.orm.benchmarks.common.model.Models.Vet;
+import st.orm.benchmarks.common.model.Models.VetWithSpecialties;
 import st.orm.benchmarks.common.model.Models.Visit;
 
 import javax.sql.DataSource;
@@ -57,10 +59,14 @@ public class JdbcBenchmark {
     public void setUp() throws SQLException {
         dataSource = BenchDatabase.dataSource();
         params = new Params();
-        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), projection(),
-                batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert());
+        Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
+                batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert(),
+                Pet::typeId, pet -> pet.owner().city().name(),
+                owner -> owner.pets().stream().map(Pet::typeId).toList(), owner -> owner.owner().city().name());
+        List<VetWithSpecialties> vets = manyToMany();
+        Sanity.verifyManyToMany(vets.size(), vets.stream().mapToInt(vet -> vet.specialties().size()).sum());
         BenchDatabase.resetInsertedRows(dataSource);
-        BenchDatabase.vacuumAnalyze(dataSource);
+        BenchDatabase.settleTables(dataSource);
     }
 
     @TearDown(Level.Iteration)
@@ -155,7 +161,7 @@ public class JdbcBenchmark {
                 Owner owner;
                 String telephone;
                 try (PreparedStatement statement = connection.prepareStatement(
-                        "SELECT id, first_name, last_name, address, telephone FROM owner WHERE id = ?")) {
+                        "SELECT id, first_name, last_name, address, telephone, city_id FROM owner WHERE id = ?")) {
                     statement.setLong(1, id);
                     try (ResultSet resultSet = statement.executeQuery()) {
                         if (!resultSet.next()) {
@@ -168,7 +174,7 @@ public class JdbcBenchmark {
                                 resultSet.getString(3),
                                 resultSet.getString(4),
                                 telephone,
-                                null);
+                                new City(resultSet.getLong(6), null));
                     }
                 }
                 try (PreparedStatement statement = connection.prepareStatement(
@@ -188,12 +194,14 @@ public class JdbcBenchmark {
         }
     }
 
+    public record PetRow(String petName, String ownerLastName, String cityName) {}
+
     @Benchmark
-    public List<PetRow> projection() throws SQLException {
-        return projection(params.nextCityId());
+    public List<PetRow> selectedColumns() throws SQLException {
+        return selectedColumns(params.nextCityId());
     }
 
-    List<PetRow> projection(long cityId) throws SQLException {
+    List<PetRow> selectedColumns(long cityId) throws SQLException {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      SELECT p.name, o.last_name, c.name
@@ -246,45 +254,84 @@ public class JdbcBenchmark {
     }
 
     List<OwnerWithPets> objectGraph(long cityId) throws SQLException {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement("""
-                     SELECT o.id, o.first_name, o.last_name, o.address, o.telephone,
-                            c.id, c.name,
-                            p.id, p.name, p.birth_date, p.type_id
-                     FROM owner o
-                     JOIN city c ON o.city_id = c.id
-                     JOIN pet p ON p.owner_id = o.id
-                     WHERE o.city_id = ?
-                     ORDER BY o.id""")) {
-            statement.setLong(1, cityId);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                Map<Long, Owner> owners = new LinkedHashMap<>();
-                Map<Long, List<Pet>> pets = new LinkedHashMap<>();
-                while (resultSet.next()) {
-                    long ownerId = resultSet.getLong(1);
-                    Owner owner = owners.get(ownerId);
-                    if (owner == null) {
-                        owner = new Owner(
-                                ownerId,
+        try (Connection connection = dataSource.getConnection()) {
+            Map<Long, OwnerWithPets> owners = new LinkedHashMap<>();
+            try (PreparedStatement statement = connection.prepareStatement("""
+                    SELECT o.id, o.first_name, o.last_name, o.address, o.telephone,
+                           c.id, c.name
+                    FROM owner o
+                    JOIN city c ON o.city_id = c.id
+                    WHERE o.city_id = ?
+                    ORDER BY o.id""")) {
+                statement.setLong(1, cityId);
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    while (resultSet.next()) {
+                        Owner owner = new Owner(
+                                resultSet.getLong(1),
                                 resultSet.getString(2),
                                 resultSet.getString(3),
                                 resultSet.getString(4),
                                 resultSet.getString(5),
                                 new City(resultSet.getLong(6), resultSet.getString(7)));
-                        owners.put(ownerId, owner);
-                        pets.put(ownerId, new ArrayList<>());
+                        owners.put(owner.id(), new OwnerWithPets(owner, new ArrayList<>()));
                     }
-                    pets.get(ownerId).add(new Pet(
-                            resultSet.getLong(8),
-                            resultSet.getString(9),
-                            resultSet.getObject(10, LocalDate.class),
-                            resultSet.getLong(11),
-                            owner));
                 }
-                List<OwnerWithPets> result = new ArrayList<>(owners.size());
-                owners.forEach((id, owner) -> result.add(new OwnerWithPets(owner, pets.get(id))));
-                return result;
             }
+            try (PreparedStatement statement = connection.prepareStatement("""
+                    SELECT id, name, birth_date, type_id, owner_id
+                    FROM pet
+                    WHERE owner_id = ANY (?)
+                    ORDER BY id""")) {
+                statement.setArray(1, connection.createArrayOf("bigint", owners.keySet().toArray()));
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    while (resultSet.next()) {
+                        OwnerWithPets graph = owners.get(resultSet.getLong(5));
+                        graph.pets().add(new Pet(
+                                resultSet.getLong(1),
+                                resultSet.getString(2),
+                                resultSet.getObject(3, LocalDate.class),
+                                resultSet.getLong(4),
+                                graph.owner()));
+                    }
+                }
+            }
+            return new ArrayList<>(owners.values());
+        }
+    }
+
+    @Benchmark
+    public List<VetWithSpecialties> manyToMany() throws SQLException {
+        return manyToMany(params.nextCityId());
+    }
+
+    List<VetWithSpecialties> manyToMany(long cityId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement("""
+                     SELECT v.id, v.first_name, v.last_name, s.id, s.name
+                     FROM vet v
+                     LEFT JOIN vet_specialty vs ON vs.vet_id = v.id
+                     LEFT JOIN specialty s ON s.id = vs.specialty_id
+                     WHERE v.city_id = ?
+                     ORDER BY v.id, s.id""")) {
+            statement.setLong(1, cityId);
+            List<VetWithSpecialties> vets = new ArrayList<>();
+            VetWithSpecialties current = null;
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    long id = resultSet.getLong(1);
+                    if (current == null || current.vet().id() != id) {
+                        current = new VetWithSpecialties(
+                                new Vet(id, resultSet.getString(2), resultSet.getString(3)), new ArrayList<>());
+                        vets.add(current);
+                    }
+                    // A vet without specialties has one row, whose specialty columns are null.
+                    long specialtyId = resultSet.getLong(4);
+                    if (!resultSet.wasNull()) {
+                        current.specialties().add(new Specialty(specialtyId, resultSet.getString(5)));
+                    }
+                }
+            }
+            return vets;
         }
     }
 

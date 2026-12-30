@@ -22,8 +22,14 @@ public final class Models {
     public record Visit(long id, long petId, LocalDate visitDate, String description) {
     }
 
-    /** Row shape of the projection workload. */
-    public record PetRow(String petName, String ownerLastName, String cityName) {
+    public record Specialty(long id, String name) {
+    }
+
+    public record Vet(long id, String firstName, String lastName) {
+    }
+
+    /** Result shape of the many-to-many workload. */
+    public record VetWithSpecialties(Vet vet, List<Specialty> specialties) {
     }
 
     /** Result shape of the object-graph workload. */

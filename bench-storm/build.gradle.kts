@@ -81,7 +81,7 @@ jmh {
 }
 
 tasks.register<JavaExec>("profileGrouped") {
-    description = "Splits the objectGraph cost: plain, ordered, and grouped over the same query."
+    description = "Compares the ways to read owners with their pets: plain, ordered, grouped, and as a projection."
     classpath = sourceSets["jmh"].runtimeClasspath
     mainClass = "st.orm.benchmarks.storm.ProfileGroupedKt"
 }

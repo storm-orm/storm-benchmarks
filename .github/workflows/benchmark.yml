@@ -27,6 +27,11 @@ on:
         type: string
         required: false
         default: ''
+      cpu_model:
+        description: Processor the run needs, such as "AMD EPYC 7763"; the run stops at once on any other (leave empty to accept every processor)
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -39,6 +44,20 @@ jobs:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     steps:
+      # The runner pool hands out several processor models. A run that is to be read next to an earlier one asks for
+      # the processor of that run, and stops here, before anything is built or measured, when it gets another.
+      - name: Check the processor
+        if: inputs.cpu_model != ''
+        env:
+          CPU_MODEL: ${{ inputs.cpu_model }}
+        run: |
+          actual="$(LC_ALL=C lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -1)"
+          echo "Processor: $actual"
+          case "$actual" in
+            *"$CPU_MODEL"*) ;;
+            *) echo "::error::This run needs the processor $CPU_MODEL, and the runner has $actual."; exit 1 ;;
+          esac
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -132,6 +151,20 @@ jobs:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     steps:
+      # The runner pool hands out several processor models. A run that is to be read next to an earlier one asks for
+      # the processor of that run, and stops here, before anything is built or measured, when it gets another.
+      - name: Check the processor
+        if: inputs.cpu_model != ''
+        env:
+          CPU_MODEL: ${{ inputs.cpu_model }}
+        run: |
+          actual="$(LC_ALL=C lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -1)"
+          echo "Processor: $actual"
+          case "$actual" in
+            *"$CPU_MODEL"*) ;;
+            *) echo "::error::This run needs the processor $CPU_MODEL, and the runner has $actual."; exit 1 ;;
+          esac
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4

@@ -6,6 +6,9 @@ import jakarta.persistence.FetchType
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
+import jakarta.persistence.JoinColumn
+import jakarta.persistence.JoinTable
+import jakarta.persistence.ManyToMany
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.OneToMany
 import org.hibernate.annotations.DynamicUpdate
@@ -80,4 +83,32 @@ class Visit(
     var id: Long? = null
 }
 
-data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
+@Entity
+class Specialty(
+    var name: String,
+) {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    var id: Long? = null
+}
+
+/** A vet with its specialties, which the join table `vet_specialty` connects. */
+@Entity
+class Vet(
+    var firstName: String,
+    var lastName: String,
+    @ManyToOne(fetch = FetchType.LAZY)
+    var city: City,
+) {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    var id: Long? = null
+
+    @ManyToMany
+    @JoinTable(
+        name = "vet_specialty",
+        joinColumns = [JoinColumn(name = "vet_id")],
+        inverseJoinColumns = [JoinColumn(name = "specialty_id")],
+    )
+    var specialties: MutableList<Specialty> = mutableListOf()
+}

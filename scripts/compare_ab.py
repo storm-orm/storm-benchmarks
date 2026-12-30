@@ -16,9 +16,9 @@ import sys
 from pathlib import Path
 
 WORKLOAD_ORDER = [
-    "baseline", "singleRowById", "projection", "keyset", "dynamic",
+    "baseline", "singleRowById", "selectedColumns", "keyset", "dynamic",
     "joinWithMapping10", "joinWithMapping100", "joinWithMapping1000",
-    "objectGraph", "batchInsert", "updateById", "multiStatement", "graphInsert",
+    "objectGraph", "manyToMany", "batchInsert", "updateById", "multiStatement", "graphInsert",
 ]
 
 

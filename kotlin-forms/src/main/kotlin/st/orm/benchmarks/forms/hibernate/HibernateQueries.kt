@@ -20,7 +20,9 @@ class HibernateQueries(private val sessionFactory: SessionFactory) {
             .resultList
     }
 
-    fun projection(cityId: Long) = sessionFactory.fromSession { session ->
+    data class PetRow(val petName: String, val ownerLastName: String, val cityName: String)
+
+    fun selectedColumns(cityId: Long) = sessionFactory.fromSession { session ->
         session.createSelectionQuery(
             "select p.name, o.lastName, c.name from Pet p join p.owner o join o.city c where c.id = :cityId",
             PetRow::class.java,
@@ -56,8 +58,17 @@ class HibernateQueries(private val sessionFactory: SessionFactory) {
 
     fun objectGraph(cityId: Long) = sessionFactory.fromSession { session ->
         session.createSelectionQuery(
-            "from Owner o join fetch o.pets join fetch o.city where o.city.id = :cityId",
+            "from Owner o join fetch o.pets join fetch o.city where o.city.id = :cityId order by o.id",
             Owner::class.java,
+        )
+            .setParameter("cityId", cityId)
+            .resultList
+    }
+
+    fun manyToMany(cityId: Long) = sessionFactory.fromSession { session ->
+        session.createSelectionQuery(
+            "from Vet v left join fetch v.specialties where v.city.id = :cityId order by v.id",
+            Vet::class.java,
         )
             .setParameter("cityId", cityId)
             .resultList

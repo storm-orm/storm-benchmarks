@@ -20,17 +20,17 @@ are not transferable to other workloads; they compare libraries under identical 
 | Library | Language | Access style |
 |---|---|---|
 | JDBC | Java | Hand-written SQL and mapping (baseline) |
-| Storm | Kotlin | Repositories, metamodel DSL, SQL templates |
+| Storm | Kotlin | Repositories, metamodel DSL, projections |
 | Hibernate ORM | Java | JPA entities, HQL, session per operation |
 | jOOQ | Java | Generated classes, type-safe DSL |
 | Exposed | Kotlin | SQL DSL mapped to data classes |
 | Exposed DAO | Kotlin | DAO entities (entity cache, lazy references, `with(...)` eager loading) |
-| Ktorm | Kotlin | Entity sequence API with reference bindings, SQL DSL for projections |
+| Ktorm | Kotlin | Entity sequence API with reference bindings, SQL DSL for selected columns |
 | Jimmer | Java | Entity interfaces, object fetchers |
 
 Exposed appears twice because its two APIs have different performance characteristics and
 both are in wide use: the SQL DSL maps rows directly, while the DAO layer adds an entity
-cache and lazy references. The DAO module drops to the DSL for the projection workload,
+cache and lazy references. The DAO module drops to the DSL for the `selectedColumns` workload,
 as DAO applications do.
 
 Storm, Exposed, and Ktorm are benchmarked through their Kotlin APIs, which are their primary
@@ -39,7 +39,7 @@ interaction and mapping, which both languages drive through the same runtime.
 
 Ktorm is benchmarked through its entity sequence API, its recommended interface for entity
 work: reference bindings drive the join and nested materialization for the read workloads,
-and it drops to the SQL DSL for the flat projection, as its documentation shows. The batch
+and it drops to the SQL DSL for the flat rows, as its documentation shows. The batch
 workloads use `bulkInsertReturning` from `ktorm-support-postgresql`, Ktorm's documented API for
 multi-row `INSERT ... RETURNING` on PostgreSQL, so the generated keys come back with the
 statement. (Core Ktorm's `batchInsert` returns affected-row counts only; on databases without
@@ -66,39 +66,67 @@ Exact dependency versions are pinned in `gradle/libs.versions.toml`.
    (`bench-hibernate/src/lombok`), which is compiled and not measured.
    The queries of Hibernate, jOOQ, Jimmer and JDBC are also there in Kotlin (`kotlin-forms`): a test runs them with
    the checks of the suite, and they are not measured.
-3. A library may define a purpose-built entity shape for a workload on top of its regular
-   entity for that type (a lazy read shape of the owner table, for example), held to the
-   tests of rule 2: documented features, recommended practice, no semantic penalty for the
-   workload. Because such a shape exists to speed a query, its lines count as query code
-   rather than model code wherever lines of code are compared.
+3. Every library maps a table with one entity, which all workloads use. A type that any query on
+   the table can return, such as an owner with its pets, counts as model code for every library
+   that declares one. The row of `selectedColumns` and `dynamic`, `PetRow`, maps no table: it is declared
+   with these queries and counts as query code. Jimmer returns its own `Tuple3` there and declares no row
+   type: its `@TypedTuple` does not accept a Java record in the version used.
 4. Libraries are free to use their natural mechanism for a workload. Hibernate uses
-   `join fetch`, jOOQ uses `MULTISET`, Jimmer uses object fetchers that join the references
+   `join fetch`, jOOQ uses `MULTISET` for the pets of an owner, Jimmer uses object fetchers that join the references
    and load a collection with one batched query, Exposed DAO loads references with batched
-   queries, Storm and the JDBC baseline use joins. Query counts therefore differ per
-   library; they are listed per workload below.
-5. Applications of rules 2 and 3 are tracked in the table below and noted with the workloads they
+   queries, and Storm joins the references and loads a list with one batched query. The JDBC
+   baseline takes the technique of the fastest of them in plain SQL, without the JSON of
+   `MULTISET`. Query counts therefore differ per library; they are listed per workload below.
+5. Applications of rule 2 are tracked in the table below and noted with the workloads they
    touch.
 6. Result shapes are equivalent across libraries per workload: the same rows, the same
    materialized fields. A sanity check runs every workload once per trial and fails the
-   benchmark if the row counts are wrong.
+   benchmark if the row counts are wrong, or if a pet comes without its type or an owner
+   without the city that the workload asks for.
 
 ### Optimizations applied
 
-Every entry passes the three tests of rule 2. Storm's row is listed for symmetry: it runs
-unconfigured (`ORMTemplate.of(dataSource)`), and its fast paths (multi-row RETURNING batches,
-the literal scroll limit, the write-set dependency ordering) are defaults, not settings.
+Every entry passes the three tests of rule 2. Storm runs unconfigured
+(`ORMTemplate.of(dataSource)`) with the `storm-postgresql` dialect module. Its row in the table is part of the
+model in the code, not a setting of the ORM. Its fast paths
+(updates of the changed columns, multi-row RETURNING batches, the literal scroll limit, the
+write-set dependency ordering) are defaults, not settings.
 
 | Scope | Optimization | Effect |
 |---|---|---|
 | Everyone | Sequence-fed primary keys on the insert-target tables | No library loses JDBC batching to an identity column; Hibernate's pooled generator (`allocationSize = 50`) allocates ids client-side. |
-| Storm | `@DynamicUpdate(UpdateMode.FIELD)` on the update-workload entity | Writes only the changed column. Storm's only opt-in besides the `storm-postgresql` dialect module. |
+| Storm | `@Projected(joined = true)` on the specialties of a vet in `manyToMany` | The lists come with the statement of the vets; without it they are read by a second one. |
 | Hibernate | `@DynamicUpdate` on the owner entity | Writes only the changed column. |
 | Hibernate | HQL `limit 20`, a literal | PostgreSQL caches the generic plan for the keyset join instead of replanning it per call. |
 | jOOQ | `limit(DSL.inline(20))` | The same plan-cache effect on the keyset query. |
+| jOOQ | Flat columns and `Records.mapping` in `joinWithMapping` and `keyset` | A nested `row(...)` arrives from PostgreSQL as one composite value in text form, which jOOQ parses for every row; flat columns are read from the result set directly. |
+| jOOQ | One left join, grouped by the vet, in `manyToMany` | jOOQ [advises](https://blog.jooq.org/the-performance-of-various-to-many-nesting-algorithms/) `MULTISET` where a nested loop join would do, and care where a hash join is better. Here PostgreSQL runs a hash join with the specialties for every vet. In `objectGraph`, where the subquery reads one index range, `MULTISET` is the fastest form and stays. |
+| Exposed | Two queries in `objectGraph` | The owners with their city, then the pets of all of them: one join repeats the owner and the city for every pet. |
 | Exposed, Exposed DAO (graph insert) | `batchInsert(..., useMultiRowValues = true)` | One multi-row `INSERT ... RETURNING` per batch; the default sends one statement per row in a JDBC batch. |
+| Ktorm | Two entity sequences in `objectGraph` | The owners with their city, then the pets with `withReferences = false`; one join creates an owner and a city entity for every pet. |
+| Ktorm | `select(Vets.columns + Specialties.columns)` in `manyToMany` | Ktorm finds a named column by its label, and a column of a `select *` by the names of its table and column, for every value. |
 | Ktorm | `bulkInsertReturning` from `ktorm-support-postgresql` | One multi-row `INSERT ... RETURNING` per batch; core Ktorm would retrieve keys row by row. |
 | Jimmer | `ReferenceFetchType.JOIN_ALWAYS` on the owner and city of a fetcher | The references come with the main query; the default loads each with a separate batched query. |
+| Jimmer | `setDefaultListBatchSize(128)` | The lists of up to 128 parents come with one statement; the default of 16 takes four for the 50 owners or vets of a city. |
 | Jimmer | `setConstraintViolationTranslatable(false)` | Removes the SAVEPOINT / RELEASE pair around each save command; constraint violations surface as raw exceptions, which these workloads never read. |
+
+These documented options were measured as well and are not used, because they change nothing beyond the
+measured precision of the suite or cost time:
+
+| Library | Option | Result |
+|---|---|---|
+| Hibernate | `setReadOnly(true)` on the queries | Level. |
+| Hibernate | Entities enhanced at build time, for dirty tracking without snapshots | Level. |
+| Hibernate | `StatelessSession` | Level for the reads. `insertMultiple` is a few percent faster for the batch, but only with references to the pets that exist before the call, since a stateless session has no `getReference`. |
+| Hibernate | Subselect or batch fetching for the collections | Slower than `join fetch`, which its documentation prefers too. |
+| jOOQ | `MULTISET_AGG`, or `MULTISET` as JSON instead of JSONB, in `manyToMany` | Faster than the default `MULTISET`, slower than the left join. |
+| jOOQ | One join or two queries in `objectGraph` | Slower than `MULTISET`. |
+
+Exposed DAO can also fill its entity cache from the rows of one join (`wrapRow`), which was faster than `with(...)` up to
+100 rows and slower at 1,000. Its documentation shows `with(...)` for loading references, so that form stays. The `batchInsert` of the SQL DSL is faster
+for the 100 rows of `batchInsert` than new entities that flush together. The documentation of the DAO shows the entities for a batch, so
+that form stays too. In `graphInsert` the entities do not flush together: each pet needs the key of its owner, and each visit
+that of its pet, so 20 graphs built one by one take 60 single-row inserts. There Exposed DAO uses the `batchInsert` of the SQL DSL.
 
 ## Environment
 
@@ -112,11 +140,14 @@ the literal scroll limit, the write-set dependency ordering) are defaults, not s
 - **Database**: PostgreSQL 17 (alpine image) in Docker with a tmpfs data directory and
   `fsync=off`, `synchronous_commit=off`, `full_page_writes=off`, `shared_buffers=256MB`.
   These settings trade durability for run-to-run stability, identically for every library.
-- **Planner statistics and table state**: every fork runs `VACUUM ANALYZE` at trial setup,
-  so it measures against settled tables and fresh statistics regardless of which workload ran
-  before it. The vacuum pays the cleanup debt a write-heavy workload leaves behind (without
-  it, the earliest forks of the following benchmark scan dead tuples while autovacuum catches
-  up, widening their fork ranges). The statistics refresh matters because automatic statistics
+- **Planner statistics and table state**: every fork runs `CLUSTER` on the primary key of every
+  table and then `VACUUM ANALYZE` at trial setup, so every library measures against the same
+  tables, indexes and statistics regardless of which workloads ran before it. Deleting the rows a
+  write workload inserted is not enough: the indexes keep the size they grew to and updated rows
+  stay on other pages, so the planner chooses another plan for the same statement. Results up to
+  2026-12-24 ran `VACUUM ANALYZE` only. The JDBC baseline ran `dynamic` before the first
+  `graphInsert` and every library after it, so the gap to the baseline on that workload is too
+  wide in those results. The statistics refresh matters because automatic statistics
   collection is disabled on the container (`autovacuum_analyze_threshold` set unreachably
   high; autovacuum's vacuum stays on as a backstop): the write workloads churn enough rows
   that an autovacuum `ANALYZE` landing mid-suite can flip cached prepared plans between the
@@ -134,7 +165,9 @@ the literal scroll limit, the write-set dependency ordering) are defaults, not s
 ## Schema and dataset
 
 PetClinic-style domain: `city` (100 rows), `owner` (5,000; 50 per city), `pet_type` (6),
-`pet` (10,000; 2 per owner), `visit` (30,000; 3 per pet). All foreign keys are indexed.
+`pet` (10,000; 2 per owner), `visit` (30,000; 3 per pet), `vet` (5,000; 50 per city),
+`specialty` (20) and the join table `vet_specialty` (7,300; none to three per vet, 73 per
+city), whose primary key is its two foreign keys. All foreign keys are indexed.
 Data is generated from the row index alone (`bench-common`), so every run and every library
 sees identical bytes. Seeded ids start at 1; the `visit` sequence starts at 1,000,000 so
 rows written by the insert workload can be removed between iterations without touching seed
@@ -157,11 +190,14 @@ Fetch one `visit` row by primary key. The `pet` foreign key stays a reference (l
 `Ref`, id-only object, or plain id, depending on the library); no join is executed.
 1 query per operation for every library.
 
-### projection
+### selectedColumns
+
+Results up to 2026-12-24 list this workload as `projection`.
 
 Same join shape, but only three columns (`pet.name`, `owner.last_name`, `city.name`)
-mapped into a flat row type. 1 query per operation for every library. The delta against
-`joinWithMapping` isolates entity-materialization cost from query cost.
+mapped into a flat row type. 1 query per operation for every library. Storm selects a projection
+that maps the three columns by their path. The delta against `joinWithMapping` isolates
+entity-materialization cost from query cost.
 
 ### keyset
 
@@ -196,7 +232,7 @@ predicates, the shape of a search form or filter panel: JDBC and Hibernate assem
 statement text conditionally, jOOQ composes a `Condition`, Storm adds a `where()` per filter,
 Exposed and Exposed DAO build an `Op<Boolean>`, Ktorm reduces a condition list, and Jimmer
 relies on its null-predicate-ignoring `where()`. 1 query per operation for every library. The
-result is a flat projection (`pet.name`, `owner.last_name`, `city.name`). The sanity check
+result is a flat row (`pet.name`, `owner.last_name`, `city.name`). The sanity check
 always sees the first combination (city only), so its row count is a stable
 `PETS_PER_CITY`; the measured calls average over the whole cycle.
 
@@ -208,6 +244,12 @@ dominated by query overhead, the 1000-row score by materialization, and the slop
 library's mapping cost per row. Every library except Exposed DAO executes 1 join query (Ktorm's reference
 bindings emit left joins, equivalent here since every foreign key is non-null; Jimmer's fetcher joins the
 owner and the city). Exposed DAO follows its eager-loading model: 1 main query plus batched association queries.
+
+The type of a pet stays a reference, as the pet of a visit does in `singleRowById`, so every library reads the
+`type_id` column and holds its value. The set-up of each trial checks this for `joinWithMapping`, `keyset` and
+`objectGraph`, and it checks there that every owner has its city, with the name. In results up to 2026-12-24 the
+Jimmer fetchers left the column out, because `allScalarFields()` does not include the foreign keys, so Jimmer read
+one column less than the others in these workloads.
 
 The per-query fixed cost can include a planning pass on every execution: with both range bounds arriving as
 bind parameters, PostgreSQL chooses between replanning each call (custom plans, a nested loop) and a cached
@@ -221,15 +263,40 @@ converge, is the cleaner read of per-row mapping cost.
 
 ### objectGraph
 
-Load the 50 owners of one city, each with their list of pets (an N+1-prone shape). Every
-library uses its recommended efficient strategy: Hibernate `join fetch` on the collection,
-jOOQ `MULTISET`, Jimmer a fetcher that joins the city and loads the pets with a batched query, Exposed DAO `with(...)`
-eager loading (2 queries), and JDBC, Exposed (DSL), Ktorm, and Storm one join grouped in memory
-(Storm selects the owner-pet row pair through its eagerly mapped graph in a single query;
-Ktorm queries the pet side joined to owner and city and groups by owner, as its docs show for
-one-to-many, which it does not model as an entity property).
+Load the 50 owners of one city in the order of their id, each with their list of pets (an
+N+1-prone shape). Every library uses its recommended efficient strategy: Hibernate `join fetch`
+on the collection, jOOQ `MULTISET`, Jimmer a fetcher that joins the city and loads the pets with
+a batched query (2 queries), Storm a view of the owner with a list of pets, which joins the city and
+loads the pets with a batched query (2 queries), Exposed DAO `with(...)` eager loading (3
+queries), and Exposed (DSL) and Ktorm the owners with their city and then the pets of all of them,
+grouped by owner in memory (2 queries), since neither documents a form for one-to-many: these are two of their regular queries. Storm can read the list in the statement of the owners as well
+(`@Projected(joined = true)`); for the 50 owners of this workload its default, the batched query,
+is the faster of the two. The JDBC baseline reads the owners with their city and then all their pets (2 queries),
+the fastest technique in the suite without JSON.
+Every library returns the owners with their city, its name included.
 This workload compares each library's sanctioned answer to the N+1 problem, not a naive
-lazy loop.
+lazy loop. In results up to 2026-12-24 Jimmer ran with its default list batch size of 16, so it
+loaded the pets in four statements instead of one.
+
+### manyToMany
+
+Load the 50 vets of one city in the order of their id, each with its specialties, which the
+join table `vet_specialty` connects. A vet has none to three specialties, so a quarter of the
+vets come with an empty list, and the lists of a city hold 73 specialties together. Every
+library uses its own mapping of a many-to-many relationship where it has one: Hibernate
+`@ManyToMany` with `@JoinTable` and a `left join fetch`, Jimmer `@ManyToMany` with
+`@JoinTable` and a fetcher that loads the specialties with a batched query (2 queries), Exposed DAO `via`
+with `with(...)` eager loading (2 queries), and Storm a view of the
+vet with a list of specialties, read through the join table in the statement of the vets
+(`@Projected(joined = true)`, 1 query), since the vets are few and their lists short.
+Exposed (DSL) and Ktorm have no mapping for
+it and read one left join over the three tables that is grouped in memory. jOOQ reads the same left join:
+its `MULTISET` would join the specialties again for every vet. The JDBC baseline
+reads the same left join and groups the rows as it reads them (1 query), which is the
+fastest technique for lists this short: a second query costs more than the vet columns that
+the join repeats.
+The vets are read without their city, which only selects them. The lists are in the order each
+library returns them.
 
 ### batchInsert
 
@@ -258,22 +325,21 @@ change. This matters for fairness: libraries with change detection silently skip
 value equals the current one, and a generated value sequence repeats across JMH forks, which would turn the
 second fork into a read-only benchmark for those libraries.
 
-Every implementation issues a single UPDATE against the row just read: Storm and Hibernate annotate the owner
-entity with their respective `@DynamicUpdate` options (the documented setting for write-heavy entities), jOOQ's
-`UpdatableRecord.store()`, Exposed DAO's flush, and Ktorm's `flushChanges()` track changed fields and write only
-the changed column, and the JDBC and Exposed (DSL) implementations update the single column explicitly. Jimmer
+Every implementation issues a single UPDATE against the row just read: Hibernate annotates the owner entity with
+its `@DynamicUpdate` option (the documented setting for write-heavy entities), Storm's repository update, jOOQ's
+`UpdatableRecord.store()`, Exposed DAO's flush, and Ktorm's `flushChanges()` write only the changed column by
+default, and the JDBC and Exposed (DSL) implementations update the single column explicitly. Jimmer
 writes the properties that are set on the object it saves, so its implementation saves an object with only the id
 and the telephone, the partial update its documentation shows. This workload exercises each library's change
 detection: Hibernate flushes via snapshot-based dirty checking, jOOQ's `UpdatableRecord.store()` updates
 changed fields, Exposed DAO flushes tracked field writes at commit, Ktorm's `flushChanges()` writes only the
 properties modified on the entity, Jimmer saves a partial object with `UPDATE_ONLY`, Storm updates an
 immutable copy through its repository, Exposed (DSL) and JDBC issue an explicit UPDATE after the read. Every
-implementation reads the owner in a lazy-association shape: the JPA-style
-libraries declare `FetchType.LAZY` (or are lazy by design), Storm expresses the same fetch decision with a
-dedicated record mapping the owner table whose city is a `Ref` foreign key, its equivalent of a lazy
-association, and Ktorm reads the owner with `withReferences = false` so the city reference is not joined.
-Storm's eager aggregate shape, which joins the city on every read, is exercised by the read
-workloads instead.
+implementation reads the owner without its city: the JPA-style libraries declare `FetchType.LAZY` (or are
+lazy by design), Storm declares the city of the owner as a `Ref`, which the workloads that need the city load
+with `fetch(...)` in their query, and Ktorm reads the owner with `withReferences = false` so the city reference
+is not joined. The id of the city is a column of the owner, and every implementation reads it. In results up to
+2026-12-24 the JDBC baseline left that column out.
 
 ### multiStatement
 
@@ -287,9 +353,10 @@ Exposed (DSL) and Storm read the
 generated id out of the insert result — Storm through `insertAndFetchId` — and update by it. So
 the workload is two statements (insert, update), with no separate read-back. The updates differ
 in width: Storm and Hibernate write every column of the visit row, JDBC, jOOQ, Exposed
-(DSL and DAO), Ktorm and Jimmer write only `description`. That is each library's default write semantics
-here — the `@DynamicUpdate` opt-ins under [Optimizations applied](#optimizations-applied) are
-scoped to the `updateById` entity, which is the workload that measures change detection — and on
+(DSL and DAO), Ktorm and Jimmer write only `description`. Storm compares a row with what the
+transaction read, and this row was inserted and not read. The `@DynamicUpdate` option of Hibernate under
+[Optimizations applied](#optimizations-applied) is on the owner entity only, for the workload that
+measures change detection. On
 PostgreSQL an UPDATE rewrites the whole tuple either way, so the wider statement costs extra
 parameter binds rather than extra write work. Every implementation runs in an explicit
 transaction, and the inserted rows are removed in the untimed teardown between iterations, like
@@ -303,7 +370,7 @@ before pets before visits) and require the generated parent keys to reach the ch
 workload measures how a library handles dependency-ordered bulk writes with key propagation, and
 whether the ordering is the ORM's job or the caller's. Storm, Hibernate and Jimmer let the ORM do it:
 Storm passes only the visits to `writeSet().insertAndFetch(...)`, whose insertion closure
-discovers the unsaved pets and owners through the visits' refs and writes one batch per type per
+discovers the unsaved pets and owners through the visits and writes one batch per type per
 dependency level; Hibernate builds the object graph and `persist`s each owner root, letting
 cascade persist plus `ORDER_INSERTS` order and batch the inserts; Jimmer saves the visits in one
 command, which inserts the pets and owners they point to first. The others order it in the
@@ -365,7 +432,7 @@ mean of its measurement iterations), with the fork range, fastest to slowest, in
 alongside. The median is robust to individual forks drawing an unlucky garbage
 collection, scheduling or JIT profile, and it does not reward implementations whose forks vary
 more, the way an optimistic fastest-fork estimator would. Under the table-state discipline
-(per-trial `VACUUM ANALYZE`, pinned planner statistics) fork means agree closely, so the median
+(tables rewritten per trial, pinned planner statistics) fork means agree closely, so the median
 and the fastest fork tell the same story: on the published run, switching between the two moves
 one leading-group membership across the twelve workloads, Hibernate on the update, which is 3.3%
 behind the fastest framework by the median and 2.9% by the fastest fork. The rule is applied to
