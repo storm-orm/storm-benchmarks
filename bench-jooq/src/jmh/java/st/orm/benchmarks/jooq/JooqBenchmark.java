@@ -32,10 +32,16 @@ import st.orm.benchmarks.common.model.Models.VetWithSpecialties;
 import st.orm.benchmarks.common.model.Models.Visit;
 
 import javax.sql.DataSource;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
+import static java.util.stream.Collectors.filtering;
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.mapping;
+import static java.util.stream.Collectors.toList;
 import static org.jooq.impl.DSL.multiset;
 import static org.jooq.impl.DSL.row;
 import static org.jooq.impl.DSL.select;
@@ -48,9 +54,9 @@ import static st.orm.benchmarks.jooq.generated.Tables.VET_SPECIALTY;
 import static st.orm.benchmarks.jooq.generated.Tables.VISIT;
 
 /**
- * jOOQ with generated classes and its modern mapping idioms: type-safe ad-hoc
- * converters for nested rows and MULTISET for the object graph (single query,
- * JSON aggregation under the hood).
+ * jOOQ with generated classes: type-safe queries whose rows map to records with
+ * Records.mapping, and MULTISET for the object graph (single query, JSON
+ * aggregation under the hood).
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
@@ -115,13 +121,13 @@ public class JooqBenchmark {
     List<Pet> joinWithMapping(long base, int rows) {
         return ctx.select(
                         PET.ID, PET.NAME, PET.BIRTH_DATE, PET.TYPE_ID,
-                        row(OWNER.ID, OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE,
-                                row(CITY.ID, CITY.NAME).mapping(City::new)).mapping(Owner::new))
+                        OWNER.ID, OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE,
+                        CITY.ID, CITY.NAME)
                 .from(PET)
                 .join(OWNER).on(PET.OWNER_ID.eq(OWNER.ID))
                 .join(CITY).on(OWNER.CITY_ID.eq(CITY.ID))
                 .where(PET.ID.gt(base).and(PET.ID.le(base + rows)))
-                .fetch(Records.mapping(Pet::new));
+                .fetch(Records.mapping(JooqBenchmark::toPet));
     }
 
     @Benchmark
@@ -207,19 +213,21 @@ public class JooqBenchmark {
     }
 
     List<VetWithSpecialties> manyToMany(long cityId) {
-        return ctx.select(
-                        VET.ID, VET.FIRST_NAME, VET.LAST_NAME,
-                        multiset(
-                                select(SPECIALTY.ID, SPECIALTY.NAME)
-                                        .from(VET_SPECIALTY)
-                                        .join(SPECIALTY).on(VET_SPECIALTY.SPECIALTY_ID.eq(SPECIALTY.ID))
-                                        .where(VET_SPECIALTY.VET_ID.eq(VET.ID))))
+        return ctx.select(VET.ID, VET.FIRST_NAME, VET.LAST_NAME, SPECIALTY.ID, SPECIALTY.NAME)
                 .from(VET)
+                .leftJoin(VET_SPECIALTY).on(VET_SPECIALTY.VET_ID.eq(VET.ID))
+                .leftJoin(SPECIALTY).on(VET_SPECIALTY.SPECIALTY_ID.eq(SPECIALTY.ID))
                 .where(VET.CITY_ID.eq(cityId))
                 .orderBy(VET.ID)
-                .fetch(record -> new VetWithSpecialties(
-                        new Vet(record.value1(), record.value2(), record.value3()),
-                        record.value4().map(specialty -> new Specialty(specialty.value1(), specialty.value2()))));
+                .collect(groupingBy(
+                        vet -> new Vet(vet.value1(), vet.value2(), vet.value3()),
+                        LinkedHashMap::new,
+                        // A vet without specialties has one row, whose specialty columns are null.
+                        filtering(specialty -> specialty.value4() != null,
+                                mapping(specialty -> new Specialty(specialty.value4(), specialty.value5()), toList()))))
+                .entrySet().stream()
+                .map(vet -> new VetWithSpecialties(vet.getKey(), vet.getValue()))
+                .toList();
     }
 
     @Benchmark
@@ -231,8 +239,8 @@ public class JooqBenchmark {
         // jOOQ's native keyset pagination: ORDER BY .. SEEK(cursor) LIMIT.
         return ctx.select(
                         PET.ID, PET.NAME, PET.BIRTH_DATE, PET.TYPE_ID,
-                        row(OWNER.ID, OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE,
-                                row(CITY.ID, CITY.NAME).mapping(City::new)).mapping(Owner::new))
+                        OWNER.ID, OWNER.FIRST_NAME, OWNER.LAST_NAME, OWNER.ADDRESS, OWNER.TELEPHONE,
+                        CITY.ID, CITY.NAME)
                 .from(PET)
                 .join(OWNER).on(PET.OWNER_ID.eq(OWNER.ID))
                 .join(CITY).on(OWNER.CITY_ID.eq(CITY.ID))
@@ -241,7 +249,7 @@ public class JooqBenchmark {
                 // Inlined so PostgreSQL can settle on a cached generic plan; a bound row count keeps
                 // the statement on per-execution custom planning.
                 .limit(DSL.inline(Dataset.PAGE_SIZE))
-                .fetch(Records.mapping(Pet::new));
+                .fetch(Records.mapping(JooqBenchmark::toPet));
     }
 
     @Benchmark
@@ -318,5 +326,12 @@ public class JooqBenchmark {
                     .returning(VISIT.ID)
                     .fetch(VISIT.ID);
         });
+    }
+
+    private static Pet toPet(Long id, String name, LocalDate birthDate, Long typeId,
+                             Long ownerId, String firstName, String lastName, String address, String telephone,
+                             Long cityId, String cityName) {
+        return new Pet(id, name, birthDate, typeId,
+                new Owner(ownerId, firstName, lastName, address, telephone, new City(cityId, cityName)));
     }
 }

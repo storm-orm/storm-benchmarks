@@ -5,6 +5,7 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.innerJoin
 import org.jetbrains.exposed.v1.core.leftJoin
@@ -135,15 +136,15 @@ open class ExposedBenchmark {
     fun objectGraph(): List<OwnerWithPets> = objectGraph(params.nextCityId())
 
     fun objectGraph(cityId: Long) = transaction(database) {
-        (Owners innerJoin Cities innerJoin Pets)
+        val owners = (Owners innerJoin Cities)
             .selectAll()
             .where { Owners.cityId eq cityId }
             .orderBy(Owners.id)
-            .groupBy { it[Owners.id] }
-            .map { (_, rows) ->
-                val owner = rows.first().toOwner()
-                OwnerWithPets(owner, rows.map { it.toPet(owner) })
-            }
+            .map { it.toOwner() }
+        val pets = Pets.selectAll()
+            .where { Pets.ownerId inList owners.map { it.id } }
+            .groupBy { it[Pets.ownerId] }
+        owners.map { owner -> OwnerWithPets(owner, pets[owner.id].orEmpty().map { it.toPet(owner) }) }
     }
 
     @Benchmark

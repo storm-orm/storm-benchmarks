@@ -35,15 +35,18 @@ order by pet.id
 limit ?
 
 -- workload: objectGraph
-select *
+select "owner".id as owner_id, "owner".first_name as owner_first_name, "owner".last_name as owner_last_name, "owner".address as owner_address, "owner".telephone as owner_telephone, "owner".city_id as owner_city_id, _ref0.id as _ref0_id, _ref0."name" as _ref0_name
 from "owner"
-inner join city on "owner".city_id = city.id
-inner join pet on pet.owner_id = "owner".id
+left join city as _ref0 on "owner".city_id = _ref0.id
 where "owner".city_id = ?
 order by "owner".id
 
+select pet.id as pet_id, pet."name" as pet_name, pet.birth_date as pet_birth_date, pet.type_id as pet_type_id, pet.owner_id as pet_owner_id
+from pet
+where pet.owner_id in (?, … 49 more)
+
 -- workload: manyToMany
-select *
+select vet.id as vet_id, vet.first_name as vet_first_name, vet.last_name as vet_last_name, vet.city_id as vet_city_id, specialty.id as specialty_id, specialty."name" as specialty_name
 from vet
 left join vet_specialty on vet_specialty.vet_id = vet.id
 left join specialty on specialty.id = vet_specialty.specialty_id

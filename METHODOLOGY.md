@@ -72,7 +72,7 @@ Exact dependency versions are pinned in `gradle/libs.versions.toml`.
    with these queries and counts as query code. Jimmer returns its own `Tuple3` there and declares no row
    type: its `@TypedTuple` does not accept a Java record in the version used.
 4. Libraries are free to use their natural mechanism for a workload. Hibernate uses
-   `join fetch`, jOOQ uses `MULTISET`, Jimmer uses object fetchers that join the references
+   `join fetch`, jOOQ uses `MULTISET` for the pets of an owner, Jimmer uses object fetchers that join the references
    and load a collection with one batched query, Exposed DAO loads references with batched
    queries, and Storm joins the references and loads a list with one batched query. The JDBC
    baseline takes the technique of the fastest of them in plain SQL, without the JSON of
@@ -97,11 +97,30 @@ write-set dependency ordering) are defaults, not settings.
 | Hibernate | `@DynamicUpdate` on the owner entity | Writes only the changed column. |
 | Hibernate | HQL `limit 20`, a literal | PostgreSQL caches the generic plan for the keyset join instead of replanning it per call. |
 | jOOQ | `limit(DSL.inline(20))` | The same plan-cache effect on the keyset query. |
-| Exposed, Exposed DAO (graph insert) | `batchInsert(..., useMultiRowValues = true)` | One multi-row `INSERT ... RETURNING` per batch; the default sends one statement per row in a JDBC batch. |
+| jOOQ | Flat columns and `Records.mapping` in `joinWithMapping` and `keyset` | A nested `row(...)` arrives from PostgreSQL as one composite value in text form, which jOOQ parses for every row; flat columns are read from the result set directly. |
+| jOOQ | One left join, grouped by the vet, in `manyToMany` | `MULTISET` is a correlated subquery there that joins the specialties again for every vet. In `objectGraph`, where the subquery reads one index range, `MULTISET` is the fastest form and stays. |
+| Exposed | Two queries in `objectGraph` | The owners with their city, then the pets of all of them: one join repeats the owner and the city for every pet. |
+| Exposed, Exposed DAO (batch and graph insert) | `batchInsert(..., useMultiRowValues = true)` | One multi-row `INSERT ... RETURNING` per batch; the default, and the flush of new DAO entities, send one statement per row in a JDBC batch. |
+| Ktorm | Two entity sequences in `objectGraph` | The owners with their city, then the pets with `withReferences = false`; one join creates an owner and a city entity for every pet. |
+| Ktorm | `select(Vets.columns + Specialties.columns)` in `manyToMany` | Ktorm finds a named column by its label, and a column of a `select *` by the names of its table and column, for every value. |
 | Ktorm | `bulkInsertReturning` from `ktorm-support-postgresql` | One multi-row `INSERT ... RETURNING` per batch; core Ktorm would retrieve keys row by row. |
 | Jimmer | `ReferenceFetchType.JOIN_ALWAYS` on the owner and city of a fetcher | The references come with the main query; the default loads each with a separate batched query. |
 | Jimmer | `setDefaultListBatchSize(128)` | The lists of up to 128 parents come with one statement; the default of 16 takes four for the 50 owners or vets of a city. |
 | Jimmer | `setConstraintViolationTranslatable(false)` | Removes the SAVEPOINT / RELEASE pair around each save command; constraint violations surface as raw exceptions, which these workloads never read. |
+
+These documented options were measured as well and are not used, because they change nothing beyond the
+measured precision of the suite or cost time:
+
+| Library | Option | Result |
+|---|---|---|
+| Hibernate | `setReadOnly(true)` on the queries | Level. |
+| Hibernate | Entities enhanced at build time, for dirty tracking without snapshots | Level. |
+| Hibernate | Subselect or batch fetching for the collections | Slower than `join fetch`, which its documentation prefers too. |
+| jOOQ | `MULTISET_AGG`, or `MULTISET` as JSON instead of JSONB, in `manyToMany` | Faster than the default `MULTISET`, slower than the left join. |
+| jOOQ | One join or two queries in `objectGraph` | Slower than `MULTISET`. |
+
+Exposed DAO can also fill its entity cache from the rows of one join (`wrapRow`), which was faster than `with(...)` up to
+100 rows and slower at 1,000. Its documentation shows `with(...)` for loading references, so that form stays.
 
 ## Environment
 
@@ -243,9 +262,8 @@ N+1-prone shape). Every library uses its recommended efficient strategy: Hiberna
 on the collection, jOOQ `MULTISET`, Jimmer a fetcher that joins the city and loads the pets with
 a batched query (2 queries), Storm a view of the owner with a list of pets, which joins the city and
 loads the pets with a batched query (2 queries), Exposed DAO `with(...)` eager loading (3
-queries), and Exposed (DSL) and Ktorm one join grouped in memory (Ktorm queries the pet side
-joined to owner and city and groups by owner, as its docs show for one-to-many, which it does
-not model as an entity property). Storm can read the list in the statement of the owners as well
+queries), and Exposed (DSL) and Ktorm the owners with their city and then the pets of all of them,
+grouped by owner in memory (2 queries), since neither models one-to-many. Storm can read the list in the statement of the owners as well
 (`@Projected(joined = true)`); for the 50 owners of this workload its default, the batched query,
 is the faster of the two. The JDBC baseline reads the owners with their city and then all their pets (2 queries),
 the fastest technique in the suite without JSON.
@@ -262,11 +280,12 @@ vets come with an empty list, and the lists of a city hold 73 specialties togeth
 library uses its own mapping of a many-to-many relationship where it has one: Hibernate
 `@ManyToMany` with `@JoinTable` and a `left join fetch`, Jimmer `@ManyToMany` with
 `@JoinTable` and a fetcher that loads the specialties with a batched query (2 queries), Exposed DAO `via`
-with `with(...)` eager loading, jOOQ `MULTISET` over the join table, and Storm a view of the
+with `with(...)` eager loading (2 queries), and Storm a view of the
 vet with a list of specialties, read through the join table in the statement of the vets
 (`@Projected(joined = true)`, 1 query), since the vets are few and their lists short.
 Exposed (DSL) and Ktorm have no mapping for
-it and read one left join over the three tables that is grouped in memory. The JDBC baseline
+it and read one left join over the three tables that is grouped in memory. jOOQ reads the same left join:
+its `MULTISET` would join the specialties again for every vet. The JDBC baseline
 reads the same left join and groups the rows as it reads them (1 query), which is the
 fastest technique for lists this short: a second query costs more than the vet columns that
 the join repeats.
@@ -283,7 +302,8 @@ baseline reads as the raw floor for the workload rather than a naive per-row bat
 also why the baseline is not `executeBatch` with `RETURN_GENERATED_KEYS`: pgjdbc disables
 `reWriteBatchedInserts` when generated keys are requested, so that path cannot collapse into
 one statement.) The libraries use their idiomatic mechanisms: Exposed uses `batchInsert` with
-`useMultiRowValues`, a single multi-row `INSERT ... RETURNING`, Exposed DAO creates entities whose pending inserts flush as a batch, Hibernate
+`useMultiRowValues`, a single multi-row `INSERT ... RETURNING`, and so does Exposed DAO, whose own entities
+would flush as one statement per row, Hibernate
 persists with a sequence-backed id and JDBC batching, Storm runs its repository batch insert
 inside the ambient `transaction { }`, jOOQ issues a single multi-row `INSERT .. RETURNING` through `valuesOfRows`, and
 Jimmer runs its save command. Ktorm uses `bulkInsertReturning` from its PostgreSQL support

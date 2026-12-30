@@ -17,8 +17,8 @@ LOGGED = re.compile(r"LOG:  (?:statement|execute [^:]*): (.*)")
 CONNECTING = "SET application_name = "
 MARKER = re.compile(r"SELECT 'call (?:(\S+) (\w+)|end)'")
 CLAUSES = re.compile(
-    r"(?<! left)(?<! inner) (?=(?:from|where|order by|limit|fetch (?:first|next)|values|set|returning"
-    r"|(?:left |inner )?join)\b)", re.IGNORECASE)
+    r"(?<! left)(?<! inner)(?<! outer) (?=(?:from|where|order by|limit|fetch (?:first|next)|values|set|returning"
+    r"|(?:left (?:outer )?|inner )?join)\b)", re.IGNORECASE)
 
 
 def calls(log):

@@ -36,8 +36,8 @@ import javax.sql.DataSource
 
 /**
  * Exposed (JetBrains) using the DAO API: entity classes with lazy references,
- * eager loading via `with(...)`, and flush-time write batching. Projections
- * drop to the SQL DSL, as DAO applications do. Associations load through
+ * eager loading via `with(...)`, and flush-time writes. Projections and batch
+ * inserts drop to the SQL DSL, as DAO applications do. Associations load through
  * batched secondary queries, like Jimmer's fetcher model.
  */
 @BenchmarkMode(Mode.AverageTime)
@@ -123,15 +123,11 @@ open class ExposedDaoBenchmark {
     fun batchInsert(): List<Long> = batchInsert(params.nextBatchBase())
 
     fun batchInsert(base: Int) = transaction(database) {
-        val daos = (0 until Dataset.BATCH_SIZE).map { i ->
-            VisitDao.new {
-                petId = EntityID(Params.petIdForBatch(base, i), Pets)
-                visitDate = Dataset.visitDate(base + i)
-                description = Dataset.visitDescription(base + i)
-            }
-        }
-        // Reading the ids forces the entity cache to flush the pending inserts as a batch.
-        daos.map { it.id.value }
+        Visits.batchInsert(0 until Dataset.BATCH_SIZE, useMultiRowValues = true) { i ->
+            this[Visits.petId] = Params.petIdForBatch(base, i)
+            this[Visits.visitDate] = Dataset.visitDate(base + i)
+            this[Visits.description] = Dataset.visitDescription(base + i)
+        }.map { it[Visits.id].value }
     }
 
     @Benchmark
