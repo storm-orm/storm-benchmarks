@@ -68,12 +68,15 @@ public class JimmerBenchmark {
                 // those exception types, so the documented toggle trades that classification away
                 // and removes two round trips per save command.
                 .setConstraintViolationTranslatable(false)
+                // The default loads the lists of 16 parents per statement. The documentation advises to set the size
+                // for the whole application; 128 is the default for references.
+                .setDefaultListBatchSize(128)
                 .build();
         params = new Params();
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
                 batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert(),
-                pet -> pet.type().id(),
-                owner -> owner.pets().stream().map(pet -> pet.type().id()).toList());
+                pet -> pet.type().id(), pet -> pet.owner().city().name(),
+                owner -> owner.pets().stream().map(pet -> pet.type().id()).toList(), owner -> owner.city().name());
         List<Vet> vets = manyToMany();
         Sanity.verifyManyToMany(vets.size(), vets.stream().mapToInt(vet -> vet.specialties().size()).sum());
         BenchDatabase.resetInsertedRows(dataSource);

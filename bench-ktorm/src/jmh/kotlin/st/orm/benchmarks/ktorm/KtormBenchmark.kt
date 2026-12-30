@@ -77,7 +77,8 @@ open class KtormBenchmark {
             singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(),
             selectedColumns(), batchInsert(), updateById(), objectGraph(),
             keyset(), dynamic(), multiStatement(), graphInsert(),
-            Pet::typeId, { owner -> owner.pets.map { it.typeId } },
+            Pet::typeId, { it.owner.city.name },
+            { owner -> owner.pets.map { it.typeId } }, { it.owner.city.name },
         )
         manyToMany().let { vets -> Sanity.verifyManyToMany(vets.size, vets.sumOf { it.specialties.size }) }
         BenchDatabase.resetInsertedRows(dataSource)

@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 
 LOGGED = re.compile(r"LOG:  (?:statement|execute [^:]*): (.*)")
+# The driver sends this when the pool opens a connection, which can happen during a call.
+CONNECTING = "SET application_name = "
 MARKER = re.compile(r"SELECT 'call (?:(\S+) (\w+)|end)'")
 CLAUSES = re.compile(
     r"(?<! left)(?<! inner) (?=(?:from|where|order by|limit|fetch (?:first|next)|values|set|returning"
@@ -32,7 +34,7 @@ def calls(log):
                 if marker.group(1):
                     call = []
                     result.setdefault(marker.group(1), {}).setdefault(marker.group(2), []).append(call)
-            elif call is not None:
+            elif call is not None and not logged.group(1).startswith(CONNECTING):
                 statement = [logged.group(1)]
                 call.append(statement)
         elif line.startswith("\t") and statement is not None:

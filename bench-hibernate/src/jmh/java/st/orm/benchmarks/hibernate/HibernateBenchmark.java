@@ -69,8 +69,9 @@ public class HibernateBenchmark {
         params = new Params();
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
                 batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert(),
-                pet -> LoadedType.idOf(pet, sessionFactory),
-                owner -> owner.getPets().stream().map(pet -> LoadedType.idOf(pet, sessionFactory)).toList());
+                pet -> Loaded.typeId(pet, sessionFactory), pet -> Loaded.cityName(pet, sessionFactory),
+                owner -> owner.getPets().stream().map(pet -> Loaded.typeId(pet, sessionFactory)).toList(),
+                owner -> Loaded.cityName(owner, sessionFactory));
         List<Vet> vets = manyToMany();
         Sanity.verifyManyToMany(vets.size(), vets.stream().mapToInt(vet -> vet.getSpecialties().size()).sum());
         BenchDatabase.resetInsertedRows(dataSource);

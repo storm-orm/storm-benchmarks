@@ -199,7 +199,7 @@ class JdbcQueries(private val dataSource: DataSource) {
 
     fun updateById(id: Long) = inTransaction { connection ->
         val owner = connection.prepareStatement(
-            "SELECT id, first_name, last_name, address, telephone FROM owner WHERE id = ?",
+            "SELECT id, first_name, last_name, address, telephone, city_id FROM owner WHERE id = ?",
         ).use { statement ->
             statement.setLong(1, id)
             statement.executeQuery().use { resultSet ->
@@ -210,7 +210,7 @@ class JdbcQueries(private val dataSource: DataSource) {
                     resultSet.getString(3),
                     resultSet.getString(4),
                     Params.toggleTelephone(resultSet.getString(5)),
-                    null,
+                    City(resultSet.getLong(6), null),
                 )
             }
         }

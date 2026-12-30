@@ -40,7 +40,6 @@ inner join CITY tb_2_ on tb_1_.CITY_ID = tb_2_.ID
 where tb_1_.CITY_ID = ?
 order by tb_1_.ID asc
 
--- 4 times
 select tb_1_.OWNER_ID, tb_1_.ID, tb_1_.NAME, tb_1_.BIRTH_DATE, tb_1_.TYPE_ID
 from PET tb_1_
 where tb_1_.OWNER_ID = any(?)
@@ -51,7 +50,6 @@ from VET tb_1_
 where tb_1_.CITY_ID = ?
 order by tb_1_.ID asc
 
--- 4 times
 select tb_2_.vet_id, tb_1_.ID, tb_1_.NAME
 from SPECIALTY tb_1_
 inner join vet_specialty tb_2_ on tb_1_.ID = tb_2_.specialty_id

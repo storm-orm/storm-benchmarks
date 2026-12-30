@@ -72,8 +72,8 @@ public class JooqBenchmark {
         params = new Params();
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
                 batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert(),
-                Pet::typeId,
-                owner -> owner.pets().stream().map(Pet::typeId).toList());
+                Pet::typeId, pet -> pet.owner().city().name(),
+                owner -> owner.pets().stream().map(Pet::typeId).toList(), owner -> owner.owner().city().name());
         List<VetWithSpecialties> vets = manyToMany();
         Sanity.verifyManyToMany(vets.size(), vets.stream().mapToInt(vet -> vet.specialties().size()).sum());
         BenchDatabase.resetInsertedRows(dataSource);

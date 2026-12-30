@@ -56,7 +56,7 @@ ORDER BY v.id, s.id
 -- workload: updateById
 BEGIN
 
-SELECT id, first_name, last_name, address, telephone
+SELECT id, first_name, last_name, address, telephone, city_id
 FROM owner
 WHERE id = ?
 

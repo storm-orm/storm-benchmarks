@@ -81,7 +81,8 @@ Exact dependency versions are pinned in `gradle/libs.versions.toml`.
    touch.
 6. Result shapes are equivalent across libraries per workload: the same rows, the same
    materialized fields. A sanity check runs every workload once per trial and fails the
-   benchmark if the row counts are wrong.
+   benchmark if the row counts are wrong, or if a pet comes without its type or an owner
+   without the city that the workload asks for.
 
 ### Optimizations applied
 
@@ -99,6 +100,7 @@ write-set dependency ordering) are defaults, not settings.
 | Exposed, Exposed DAO (graph insert) | `batchInsert(..., useMultiRowValues = true)` | One multi-row `INSERT ... RETURNING` per batch; the default sends one statement per row in a JDBC batch. |
 | Ktorm | `bulkInsertReturning` from `ktorm-support-postgresql` | One multi-row `INSERT ... RETURNING` per batch; core Ktorm would retrieve keys row by row. |
 | Jimmer | `ReferenceFetchType.JOIN_ALWAYS` on the owner and city of a fetcher | The references come with the main query; the default loads each with a separate batched query. |
+| Jimmer | `setDefaultListBatchSize(128)` | The lists of up to 128 parents come with one statement; the default of 16 takes four for the 50 owners or vets of a city. |
 | Jimmer | `setConstraintViolationTranslatable(false)` | Removes the SAVEPOINT / RELEASE pair around each save command; constraint violations surface as raw exceptions, which these workloads never read. |
 
 ## Environment
@@ -220,8 +222,9 @@ owner and the city). Exposed DAO follows its eager-loading model: 1 main query p
 
 The type of a pet stays a reference, as the pet of a visit does in `singleRowById`, so every library reads the
 `type_id` column and holds its value. The set-up of each trial checks this for `joinWithMapping`, `keyset` and
-`objectGraph`. In results up to 2026-12-24 the Jimmer fetchers left the column out, because `allScalarFields()`
-does not include the foreign keys, so Jimmer read one column less than the others in these workloads.
+`objectGraph`, and it checks there that every owner has its city, with the name. In results up to 2026-12-24 the
+Jimmer fetchers left the column out, because `allScalarFields()` does not include the foreign keys, so Jimmer read
+one column less than the others in these workloads.
 
 The per-query fixed cost can include a planning pass on every execution: with both range bounds arriving as
 bind parameters, PostgreSQL chooses between replanning each call (custom plans, a nested loop) and a cached
@@ -238,16 +241,18 @@ converge, is the cleaner read of per-row mapping cost.
 Load the 50 owners of one city in the order of their id, each with their list of pets (an
 N+1-prone shape). Every library uses its recommended efficient strategy: Hibernate `join fetch`
 on the collection, jOOQ `MULTISET`, Jimmer a fetcher that joins the city and loads the pets with
-a batched query, Storm a view of the owner with a list of pets, which joins the city and
-loads the pets with a batched query (2 queries), Exposed DAO `with(...)` eager loading (2
+a batched query (2 queries), Storm a view of the owner with a list of pets, which joins the city and
+loads the pets with a batched query (2 queries), Exposed DAO `with(...)` eager loading (3
 queries), and Exposed (DSL) and Ktorm one join grouped in memory (Ktorm queries the pet side
 joined to owner and city and groups by owner, as its docs show for one-to-many, which it does
 not model as an entity property). Storm can read the list in the statement of the owners as well
 (`@Projected(joined = true)`); for the 50 owners of this workload its default, the batched query,
 is the faster of the two. The JDBC baseline reads the owners with their city and then all their pets (2 queries),
 the fastest technique in the suite without JSON.
+Every library returns the owners with their city, its name included.
 This workload compares each library's sanctioned answer to the N+1 problem, not a naive
-lazy loop.
+lazy loop. In results up to 2026-12-24 Jimmer ran with its default list batch size of 16, so it
+loaded the pets in four statements instead of one.
 
 ### manyToMany
 
@@ -256,7 +261,7 @@ join table `vet_specialty` connects. A vet has none to three specialties, so a q
 vets come with an empty list, and the lists of a city hold 73 specialties together. Every
 library uses its own mapping of a many-to-many relationship where it has one: Hibernate
 `@ManyToMany` with `@JoinTable` and a `left join fetch`, Jimmer `@ManyToMany` with
-`@JoinTable` and a fetcher that loads the specialties with a batched query, Exposed DAO `via`
+`@JoinTable` and a fetcher that loads the specialties with a batched query (2 queries), Exposed DAO `via`
 with `with(...)` eager loading, jOOQ `MULTISET` over the join table, and Storm a view of the
 vet with a list of specialties, read through the join table in the statement of the vets
 (`@Projected(joined = true)`, 1 query), since the vets are few and their lists short.
@@ -308,7 +313,8 @@ immutable copy through its repository, Exposed (DSL) and JDBC issue an explicit 
 implementation reads the owner without its city: the JPA-style libraries declare `FetchType.LAZY` (or are
 lazy by design), Storm declares the city of the owner as a `Ref`, which the workloads that need the city load
 with `fetch(...)` in their query, and Ktorm reads the owner with `withReferences = false` so the city reference
-is not joined.
+is not joined. The id of the city is a column of the owner, and every implementation reads it. In results up to
+2026-12-24 the JDBC baseline left that column out.
 
 ### multiStatement
 

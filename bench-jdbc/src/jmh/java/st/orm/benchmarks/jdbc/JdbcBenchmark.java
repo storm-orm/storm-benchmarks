@@ -61,8 +61,8 @@ public class JdbcBenchmark {
         params = new Params();
         Sanity.verify(singleRowById(), joinWithMapping10(), joinWithMapping100(), joinWithMapping1000(), selectedColumns(),
                 batchInsert(), updateById(), objectGraph(), keyset(), dynamic(), multiStatement(), graphInsert(),
-                Pet::typeId,
-                owner -> owner.pets().stream().map(Pet::typeId).toList());
+                Pet::typeId, pet -> pet.owner().city().name(),
+                owner -> owner.pets().stream().map(Pet::typeId).toList(), owner -> owner.owner().city().name());
         List<VetWithSpecialties> vets = manyToMany();
         Sanity.verifyManyToMany(vets.size(), vets.stream().mapToInt(vet -> vet.specialties().size()).sum());
         BenchDatabase.resetInsertedRows(dataSource);
@@ -161,7 +161,7 @@ public class JdbcBenchmark {
                 Owner owner;
                 String telephone;
                 try (PreparedStatement statement = connection.prepareStatement(
-                        "SELECT id, first_name, last_name, address, telephone FROM owner WHERE id = ?")) {
+                        "SELECT id, first_name, last_name, address, telephone, city_id FROM owner WHERE id = ?")) {
                     statement.setLong(1, id);
                     try (ResultSet resultSet = statement.executeQuery()) {
                         if (!resultSet.next()) {
@@ -174,7 +174,7 @@ public class JdbcBenchmark {
                                 resultSet.getString(3),
                                 resultSet.getString(4),
                                 telephone,
-                                null);
+                                new City(resultSet.getLong(6), null));
                     }
                 }
                 try (PreparedStatement statement = connection.prepareStatement(
