@@ -409,10 +409,11 @@ collection, scheduling or JIT profile, and it does not reward implementations wh
 more, the way an optimistic fastest-fork estimator would. Under the table-state discipline
 (tables rewritten per trial, pinned planner statistics) fork means agree closely, so the median
 and the fastest fork tell the same story: on the published run, switching between the two moves
-one leading-group membership across the twelve workloads, Hibernate on the update, which is 3.3%
-behind the fastest framework by the median and 2.9% by the fastest fork. The rule is applied to
-every implementation and every workload identically, and the raw per-fork data is published
-alongside each table, so any other estimator can be recomputed from the same artifacts.
+three leading-group memberships across the thirteen workloads, Jimmer on the dynamic query and on
+the update, and Exposed on the create-then-amend. Those three are 3.1% to 4.1% behind the fastest
+framework by the median and 2.4% to 2.7% by the fastest fork. The rule is applied to every
+implementation and every workload identically, and the raw per-fork data is published alongside
+each table, so any other estimator can be recomputed from the same artifacts.
 
 ## Measured precision
 
