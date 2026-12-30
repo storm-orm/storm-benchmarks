@@ -87,14 +87,15 @@ Exact dependency versions are pinned in `gradle/libs.versions.toml`.
 ### Optimizations applied
 
 Every entry passes the three tests of rule 2. Storm runs unconfigured
-(`ORMTemplate.of(dataSource)`) with the `storm-postgresql` dialect module; its one choice of form is in the table. Its fast paths
+(`ORMTemplate.of(dataSource)`) with the `storm-postgresql` dialect module. Its row in the table is part of the
+model in the code, not a setting of the ORM. Its fast paths
 (updates of the changed columns, multi-row RETURNING batches, the literal scroll limit, the
 write-set dependency ordering) are defaults, not settings.
 
 | Scope | Optimization | Effect |
 |---|---|---|
 | Everyone | Sequence-fed primary keys on the insert-target tables | No library loses JDBC batching to an identity column; Hibernate's pooled generator (`allocationSize = 50`) allocates ids client-side. |
-| Storm | `@Projected(joined = true)` on the specialties of a vet in `manyToMany` | The lists come with the statement of the vets; the default reads them with a second one. |
+| Storm | `@Projected(joined = true)` on the specialties of a vet in `manyToMany` | The lists come with the statement of the vets; without it they are read by a second one. |
 | Hibernate | `@DynamicUpdate` on the owner entity | Writes only the changed column. |
 | Hibernate | HQL `limit 20`, a literal | PostgreSQL caches the generic plan for the keyset join instead of replanning it per call. |
 | jOOQ | `limit(DSL.inline(20))` | The same plan-cache effect on the keyset query. |
@@ -124,7 +125,8 @@ measured precision of the suite or cost time:
 Exposed DAO can also fill its entity cache from the rows of one join (`wrapRow`), which was faster than `with(...)` up to
 100 rows and slower at 1,000. Its documentation shows `with(...)` for loading references, so that form stays. The `batchInsert` of the SQL DSL is faster
 for the 100 rows of `batchInsert` than new entities that flush together. The documentation of the DAO shows the entities for a batch, so
-that form stays too.
+that form stays too. In `graphInsert` the entities do not flush together: each pet needs the key of its owner, and each visit
+that of its pet, so 20 graphs built one by one take 60 single-row inserts. There Exposed DAO uses the `batchInsert` of the SQL DSL.
 
 ## Environment
 
