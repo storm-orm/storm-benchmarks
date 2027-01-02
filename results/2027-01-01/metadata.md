@@ -1,10 +1,10 @@
-# Run: 2026-12-31, Storm 1.18.0
+# Run: 2027-01-01, Storm 1.18.0
 
-- **Date:** measured 2026-12-31
-- **Storm:** `main` at commit `7c8cf393`, built ahead of the release tag and resolved as `1.18.0`
+- **Date:** measured 2027-01-01
+- **Storm:** `main` at commit `e5c9fa34`, built ahead of the release tag and resolved as `1.18.0`
 - **Suite:** commit `d0d329e7`
 - **Runner:** GitHub-hosted dedicated runner, 4 vCPU / 16 GB, Ubuntu 26.04.1, AMD EPYC 7763
-- **Workflow run:** https://github.com/storm-orm/storm-benchmarks/actions/runs/53046983206
+- **Workflow run:** https://github.com/storm-orm/storm-benchmarks/actions/runs/53209501606
 - **JDK:** OpenJDK 64-Bit Server VM 21 (21.0.13.1)
 - **JMH:** 1.36 (as recorded in the raw output), average time (`avgt`), reported in µs/op; 5 forks, 5 × 2 s warmup, 5 × 3 s measurement; published score is the median of the five forks, with the fork range [fastest–slowest] alongside
 - **Database:** PostgreSQL 17-alpine started by `scripts/run.sh` (one tuned container for the whole suite), pgjdbc 42.7.15, shared HikariCP pool
@@ -44,7 +44,7 @@ workload before it.
 Storm was built from `main` before the 1.18.0 tag existed, at the commit named above, and the suite
 resolved it as `1.18.0`.
 
-The processor model is that of the 2026-12-24 run, and the JDBC baseline measures 118.5 µs/op, against
+The processor model is that of the 2026-12-24 run, and the JDBC baseline measures 118.7 µs/op, against
 118.1 there. Two tables are still not compared cell by cell. Read each score against the
 JDBC baseline **inside this table**; the `baseline_ref` A/B mode on one instance is the instrument for
 a real before/after.

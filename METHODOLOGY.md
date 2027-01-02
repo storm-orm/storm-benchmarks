@@ -434,11 +434,11 @@ collection, scheduling or JIT profile, and it does not reward implementations wh
 more, the way an optimistic fastest-fork estimator would. Under the table-state discipline
 (tables rewritten per trial, pinned planner statistics) fork means agree closely, so the median
 and the fastest fork tell the same story: on the published run, switching between the two moves
-two leading-group memberships across the thirteen workloads, both of Ktorm: on the selected columns
-and on the batch insert. There Ktorm is 3.3% and 3.6% behind the fastest framework by the median
-and 2.6% and 2.3% by the fastest fork. The rule is applied to every implementation and every
-workload identically, and the raw per-fork data is published alongside each table, so any other
-estimator can be recomputed from the same artifacts.
+two leading-group memberships across the thirteen workloads, both on the selected columns: those of
+Ktorm and jOOQ. They are 3.8% and 4.0% behind the fastest framework by the median and 2.8% and 2.7%
+by the fastest fork. The rule is applied to every implementation and every workload identically, and
+the raw per-fork data is published alongside each table, so any other estimator can be recomputed
+from the same artifacts.
 
 ## Measured precision
 

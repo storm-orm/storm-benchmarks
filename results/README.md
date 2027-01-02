@@ -16,7 +16,7 @@ run at once on any other processor than the one it names. See
 
 | Run | Storm | Runner | Notes |
 |---|---|---|---|
-| [2026-12-31](2026-12-31/) | 1.18.0 (`main` @ 7c8cf393) | dedicated 4 vCPU / 16 GB, Ubuntu 26.04, AMD EPYC 7763 | current. JDBC baseline 118.5 µs/op: the same CPU model as the run below. The suite has a new workload, `manyToMany`, and every library does the same work in each workload; the metadata lists the workloads that changed |
+| [2027-01-01](2027-01-01/) | 1.18.0 (`main` @ e5c9fa34) | dedicated 4 vCPU / 16 GB, Ubuntu 26.04, AMD EPYC 7763 | current. JDBC baseline 118.7 µs/op: the same CPU model as the run below. The suite has a new workload, `manyToMany`, and every library does the same work in each workload; the metadata lists the workloads that changed |
 | [2026-12-24](2026-12-24/) | 1.17.0 (`main` @ 233c34dc) | dedicated 4 vCPU / 16 GB, Ubuntu 26.04, AMD EPYC 7763 | JDBC baseline 118.1 µs/op: a slower instance and a different CPU model than the run below, so the two tables are not cell-comparable. Every library on its latest version and in the form its documentation recommends |
 | [2026-09-13](2026-09-13/) | 1.14.1 (`v1.14.1` @ 15f63804) | dedicated 4 vCPU / 16 GB, Ubuntu 24.04, AMD EPYC 9V74 | JDBC baseline 101.9 µs/op: a faster instance and a different CPU model than the run below, so the two tables are not cell-comparable |
 | [2026-09-03](2026-09-03/) | 1.14.0 (`v1.14.0` @ c128ac47) | dedicated 4 vCPU / 16 GB, Ubuntu 24.04, AMD EPYC 7763 | JDBC baseline 140.7 µs/op: a slower instance than the run below, so the two tables are not cell-comparable |
